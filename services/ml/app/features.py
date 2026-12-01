@@ -70,3 +70,63 @@ def resample(window: np.ndarray, target_frames: int) -> np.ndarray:
     src = np.linspace(0.0, 1.0, t)
     dst = np.linspace(0.0, 1.0, target_frames)
     return np.stack([np.interp(dst, src, window[:, c]) for c in range(window.shape[1])], axis=1)
+
+
+def mirror_frame(vec: np.ndarray) -> np.ndarray:
+    """Left-right mirror of one RAW frame (before `normalize_frame`).
+
+    Swaps the two hand slots, swaps each left/right pose pair, and flips x.
+    Undetected points stay exactly zero, so a missing hand still looks
+    missing after normalisation. Used to read a signer whose dominant hand,
+    or whose camera's mirroring, is the opposite of most of the training data.
+    """
+    s = spec()
+    per_hand = s["hands"]["points_per_hand"]
+    n_hand = s["hands"]["count"] * per_hand
+    dims = s["dims"]
+    names = s["pose_index_names"]
+
+    pts = vec.reshape(-1, dims).copy()
+    hands = pts[:n_hand].copy()
+    pts[:per_hand], pts[per_hand:n_hand] = hands[per_hand:n_hand], hands[:per_hand]
+
+    pose = pts[n_hand:].copy()
+    for i, name in enumerate(names):
+        if name.startswith("left_"):
+            j = names.index("right_" + name[len("left_"):])
+            pose[i], pose[j] = pts[n_hand + j], pts[n_hand + i]
+    pts[n_hand:] = pose
+
+    detected = np.any(pts != 0, axis=1)
+    pts[detected, 0] = 1.0 - pts[detected, 0]
+    return pts.reshape(-1)
+
+
+def both_hands_fraction(raw_frames) -> float:
+    """Share of RAW frames in which both hands were detected (non-zero)."""
+    s = spec()
+    per_hand = s["hands"]["points_per_hand"] * s["dims"]
+    frames = list(raw_frames)
+    if not frames:
+        return 0.0
+    both = [np.any(f[:per_hand] != 0) and np.any(f[per_hand : 2 * per_hand] != 0) for f in frames]
+    return float(np.mean(both))
+
+
+#: Labels the model knows as separate classes that mean the same order item.
+#: The vocabulary maps FRIES to both "frenchfries" and "fry", and SODA to both
+#: "soda" and "pop", so the model splits its confidence between two labels and
+#: often neither clears the threshold. Their probabilities are added together
+#: under the first name.
+SYNONYMS: dict[str, str] = {"fry": "frenchfries", "pop": "soda"}
+
+
+def merge_synonyms(probs: np.ndarray, labels: list[str]) -> np.ndarray:
+    """Move each synonym's probability onto its canonical label (same shape)."""
+    out = probs.copy()
+    index = {label: i for i, label in enumerate(labels)}
+    for alias, canonical in SYNONYMS.items():
+        if alias in index and canonical in index:
+            out[index[canonical]] += out[index[alias]]
+            out[index[alias]] = 0.0
+    return out

@@ -121,7 +121,10 @@ export function toTurns(messages: UiMessage[]): Turn[] {
     });
   }
 
-  return turns;
+  // Turns are rendered keyed by message id. If a message ever appears twice
+  // (overlapping requests), show it once -- the later copy is the complete one.
+  const last = new Map(turns.map((t, i) => [t.id, i]));
+  return turns.filter((t, i) => last.get(t.id) === i);
 }
 
 export type ChoiceOption = { name: string; price: string; calories: number | null };

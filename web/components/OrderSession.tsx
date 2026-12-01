@@ -18,6 +18,8 @@ import { KitchenTicket, type Ticket } from "./KitchenTicket";
 import { LANGUAGES, type Lang } from "@/lib/translate/languages";
 import { useTranslations } from "@/lib/translate/useTranslations";
 import { useSignSocket, type SignEvent, type SignGuess } from "@/lib/sign/useSignSocket";
+import { choiceSuggestions, numberOf, routeSign } from "@/lib/sign/guessRouting";
+import { glossesToText } from "@/lib/sign/glossWords";
 import { useGlossBuffer } from "@/lib/interaction/useGlossBuffer";
 import { useSpeech, useSpeechRecognition } from "@/lib/interaction/useSpeech";
 import {
@@ -29,17 +31,6 @@ import {
   type PendingChoice,
 } from "@/lib/interaction/transcript";
 
-/** Number signs the classifier knows, for picking a numbered option. */
-const CHOICE_NUMBERS: Record<string, number> = {
-  one: 1,
-  two: 2,
-  three: 3,
-  four: 4,
-  six: 6,
-  seven: 7,
-  eight: 8,
-  nine: 9,
-};
 import type { CapturedFrame } from "@/lib/mediapipe/landmarks";
 import {
   DEFAULT_THRESHOLDS,
@@ -178,22 +169,62 @@ export function OrderSession({
     ),
   );
 
+  /*
+    One request at a time. Sending while a reply is still streaming started a
+    second request over the first, and the two could end up sharing a message
+    id -- React's "two children with the same key". Signs can now answer a
+    question the instant they are recognised, which made that overlap easy to
+    hit, so anything sent mid-reply waits and goes out when the reply ends.
+  */
+  const queuedRef = useRef<string[]>([]);
+  const statusRef = useRef(status);
+  useEffect(() => {
+    statusRef.current = status;
+    if ((status === "ready" || status === "error") && queuedRef.current.length > 0) {
+      sendMessage({ text: queuedRef.current.shift()! });
+    }
+  }, [status, sendMessage]);
+
   const send = useCallback(
     (text: string) => {
       speech.cancel();
+      const s = statusRef.current;
+      if (s === "submitted" || s === "streaming") {
+        queuedRef.current.push(text);
+        return;
+      }
+      // Marked busy now: status only changes on the next render, and two
+      // sends in the same tick must not both go out.
+      statusRef.current = "submitted";
       sendMessage({ text });
     },
     [sendMessage, speech],
   );
 
+  // Each question is answered once. A tap and a sign, or a number recognised
+  // twice, must not order the item twice.
+  // Keyed by the reply that asked: `choice` is rebuilt whenever messages
+  // change, so the object itself is not a stable identity.
+  const askedByRef = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    askedByRef.current = messages.findLast((m) => m.role === "assistant")?.id;
+  });
+  const answeredRef = useRef<string | undefined>(undefined);
+  // `name` null means "none of these".
   const pickChoice = useCallback(
-    (picked: PendingChoice, name: string) =>
+    (picked: PendingChoice, name: string | null) => {
+      const askedBy = askedByRef.current;
+      if (askedBy !== undefined && answeredRef.current === askedBy) return;
+      answeredRef.current = askedBy;
       send(
         tagged(
           "touch",
-          `${picked.quantity > 1 ? picked.quantity : "One"} ${name}.`,
+          name === null
+            ? "None of those."
+            : `${picked.quantity > 1 ? picked.quantity : "One"} ${name}.`,
         ),
-      ),
+      );
+    },
     [send],
   );
 
@@ -208,44 +239,115 @@ export function OrderSession({
   const addGlossRef = useRef<(label: string) => void>(() => {});
   const [lastSign, setLastSign] = useState<SignEvent | null>(null);
   const [signGuess, setSignGuess] = useState<SignGuess[] | null>(null);
+  // Number guesses shown on an open "which one?" instead of a second prompt.
+  const [choiceHint, setChoiceHint] = useState<number[] | null>(null);
+  const choiceHintRef = useRef(choiceHint);
+  useEffect(() => {
+    choiceHintRef.current = choiceHint;
+  });
   const signGuessRef = useRef(signGuess);
   const pickGuessRef = useRef<(label: string) => void>(() => {});
+  const pickChoiceRef = useRef(pickChoice);
+  const dismissGuessRef = useRef<() => void>(() => {});
+  const clearGlossRef = useRef<() => void>(() => {});
+  // True once a stray sign was held back because a question was open.
+  const heldDuringPromptRef = useRef(false);
+  const resetGuessRef = useRef<() => void>(() => {});
   useEffect(() => {
     signGuessRef.current = signGuess;
   });
   const sign = useSignSocket(
     (event: SignEvent) => {
       setLastSign(event);
-      // While "did you sign" is open, a number sign answers it.
-      const open = signGuessRef.current;
-      const n = CHOICE_NUMBERS[event.label.toLowerCase()];
-      if (open && n !== undefined && n <= open.length) {
-        pickGuessRef.current(open[n - 1].label);
-        return;
+      const choiceOpen = choiceRef.current;
+      const route = routeSign(
+        event.label,
+        signGuessRef.current,
+        choiceOpen ? choiceOpen.options.length : null,
+      );
+      switch (route.kind) {
+        case "decline-guess":
+          dismissGuessRef.current();
+          return;
+        case "decline-choice":
+          if (choiceOpen) pickChoiceRef.current(choiceOpen, null);
+          return;
+        case "pick-guess":
+          pickGuessRef.current(route.label);
+          return;
+        case "pick-choice":
+          if (choiceOpen) pickChoiceRef.current(choiceOpen, choiceOpen.options[route.index].name);
+          return;
       }
+      // Anything else is held on screen, not sent, while a question is open
+      // (see useGlossBuffer), and the question stays up until it is answered.
+      if (route.held) heldDuringPromptRef.current = true;
       addGlossRef.current(event.label);
     },
     tuning,
-    setSignGuess,
+    (options: SignGuess[]) => {
+      // One question at a time. While "which one?" is open, an unsure number
+      // becomes a highlight on that question rather than a second numbered
+      // prompt, and anything that is not a number is dropped.
+      const open = choiceRef.current;
+      if (open) {
+        const hint = choiceSuggestions(options, open.options.length);
+        resetGuessRef.current();
+        // Numbers are often read as unsure, so a highlight alone left signing
+        // unable to answer at all. Two unsure readings in a row that agree on
+        // the most likely number are taken as the answer.
+        const previous = choiceHintRef.current?.[0];
+        if (hint.length > 0 && previous === hint[0]) {
+          setChoiceHint(null);
+          pickChoiceRef.current(open, open.options[hint[0] - 1].name);
+          return;
+        }
+        setChoiceHint(hint.length > 0 ? hint : null);
+        return;
+      }
+      setSignGuess(options);
+    },
   );
-  const { reset: resetSign } = sign;
+  const { reset: resetSign, resetGuess } = sign;
 
-  // Answering re-arms the server, which offers nothing new until then.
+  // Answering re-arms the server's offers only. A full reset would also clear
+  // the sign latch, and the number still being held would then be emitted
+  // again as a word in the next phrase.
   const pickGuess = useCallback(
     (label: string) => {
       setSignGuess(null);
-      resetSign();
+      resetGuess();
+      // Stray signs held while the question was open were not the answer.
+      clearGlossRef.current();
+      heldDuringPromptRef.current = false;
       addGlossRef.current(label);
     },
-    [resetSign],
+    [resetGuess],
   );
   const dismissGuess = useCallback(() => {
     setSignGuess(null);
-    resetSign();
-  }, [resetSign]);
+    resetGuess();
+    clearGlossRef.current();
+    heldDuringPromptRef.current = false;
+  }, [resetGuess]);
   useEffect(() => {
     pickGuessRef.current = pickGuess;
-  }, [pickGuess]);
+    resetGuessRef.current = resetGuess;
+    pickChoiceRef.current = pickChoice;
+    dismissGuessRef.current = dismissGuess;
+  }, [pickGuess, resetGuess, pickChoice, dismissGuess]);
+
+  // A new reply starts a new question; offers about the last one are stale.
+  const lastMessageId = messages[messages.length - 1]?.id;
+  const [promptsFor, setPromptsFor] = useState(lastMessageId);
+  if (promptsFor !== lastMessageId) {
+    setPromptsFor(lastMessageId);
+    if (signGuess) {
+      setSignGuess(null);
+      resetGuess();
+    }
+    setChoiceHint(null);
+  }
 
   const glossBuffer = useGlossBuffer(
     useCallback(
@@ -261,24 +363,53 @@ export function OrderSession({
         const open = choiceRef.current;
         if (open) {
           const number = glosses.find((g) => {
-            const n = CHOICE_NUMBERS[g.toLowerCase()];
+            const n = numberOf(g);
             return n !== undefined && n >= 1 && n <= open.options.length;
           });
           if (number !== undefined) {
-            const n = CHOICE_NUMBERS[number.toLowerCase()];
+            const n = numberOf(number)!;
             pickChoice(open, open.options[n - 1].name);
             return;
           }
         }
-        send(tagged("sign", glosses.join(" ")));
+        send(tagged("sign", glossesToText(glosses)));
       },
       [send, pickChoice, resetSign],
     ),
+    // Hold while a question is open, and while the terminal is still
+    // replying: the reply may be about to ask "Which one?", and a phrase sent
+    // just before that question appears is an answer that never reaches it.
+    useCallback(() => {
+      const s = statusRef.current;
+      return Boolean(
+        choiceRef.current || signGuessRef.current || s === "submitted" || s === "streaming",
+      );
+    }, []),
   );
+
+  // When a question appears, signs held from before it are not an answer to
+  // it (the options were not on screen yet): keep them visible, never send
+  // them on the timer, and drop them once the question is answered.
+  // When the hold lifts, restart the pause timer for anything still waiting.
+  const { resume: resumeGloss, pending: pendingGloss } = glossBuffer;
+  useEffect(() => {
+    if ((choice || signGuess) && pendingGloss() > 0) heldDuringPromptRef.current = true;
+    resumeGloss();
+  }, [choice, signGuess, status, resumeGloss, pendingGloss]);
 
   useEffect(() => {
     addGlossRef.current = glossBuffer.add;
-  }, [glossBuffer.add]);
+    clearGlossRef.current = glossBuffer.clear;
+  }, [glossBuffer.add, glossBuffer.clear]);
+
+  // Once the question is answered and the terminal replies, signs that were
+  // held back while it was open are noise from that moment: drop them, rather
+  // than sending them with whatever is signed next.
+  useEffect(() => {
+    if (!heldDuringPromptRef.current) return;
+    heldDuringPromptRef.current = false;
+    clearGlossRef.current();
+  }, [lastMessageId]);
 
   // --- Speech input --------------------------------------------------------
   /*
@@ -448,8 +579,10 @@ export function OrderSession({
           until someone wants to browse.
          ---------------------------------------------------------------- */}
       <main className="flex min-w-0 flex-1 flex-col gap-4">
-        {/* The camera is the main input, so it gets the top of the screen. */}
-        <section aria-label="Camera" className="relative min-h-0 flex-[3]">
+        {/* The camera is the main input, so it gets the top of the screen and
+            most of the column. The floor keeps prompts from squeezing it into
+            a strip; the caption panel gives up height first. */}
+        <section aria-label="Camera" className="relative min-h-[22rem] flex-[5]">
           <CameraStage
             onFrame={handleFrame}
             onArrive={handleArrive}
@@ -463,7 +596,7 @@ export function OrderSession({
           </p>
         </section>
 
-        <div className="flex min-h-0 flex-[2] flex-col">
+        <div className="flex min-h-[7rem] flex-[2] flex-col">
           <CaptionPanel
             turns={turns}
             glosses={glossBuffer.glosses}
@@ -481,8 +614,10 @@ export function OrderSession({
         {choice && (
           <ChoicePrompt
             choice={choice}
+            suggested={choiceHint ?? undefined}
             disabled={busy}
             onPick={(name) => pickChoice(choice, name)}
+            onNone={() => pickChoice(choice, null)}
           />
         )}
 

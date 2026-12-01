@@ -19,6 +19,10 @@ to find those boundaries:
   debounce      One sign spans many overlapping windows, so a naive loop emits
                 the same sign five times in a row. Debouncing is the
                 difference between "MORE" and "MORE MORE MORE MORE".
+                The latch on the last sign is released by what the hands do
+                (resting, or clearly leaving that sign), never by a timer:
+                signs like EAT and MORE repeat a motion for as long as they
+                are held, and a timer turned one EAT into "eat eat eat".
 """
 
 from __future__ import annotations
@@ -37,7 +41,6 @@ class SignSegmenter:
         self.stride: int = s["stride_frames"]
         self.motion_threshold: float = s["motion_gate_threshold"]
         self.confidence_threshold: float = s["confidence_threshold"]
-        self.debounce_frames: int = s["debounce_frames"]
         # How many consecutive quiet windows count as a real phrase boundary.
         #
         # Kept small on purpose. `_wrist_motion` is already a mean over the
@@ -63,6 +66,15 @@ class SignSegmenter:
         # emitting words the person never signed.
         self.stability_windows: int = s.get("stability_windows", 3)
 
+        # How many stray windows a run may absorb without starting over.
+        #
+        # Live landmarks are noisy, and one window that dips under the
+        # threshold or names a neighbouring sign used to reset the run to zero.
+        # Needing N clean windows in a row then dropped most real signs (see
+        # docs/issues/issue-confidence-threshold.md). A stray window now neither
+        # counts toward the run nor ends it; two in a row still do.
+        self.miss_tolerance: int = s.get("miss_tolerance", 1)
+
         self.target_frames: int = spec()["frames"]
         self.pose_names: list[str] = spec()["pose_index_names"]
         self.n_hand: int = spec()["hands"]["count"] * spec()["hands"]["points_per_hand"]
@@ -70,11 +82,13 @@ class SignSegmenter:
 
         self.buffer: deque[np.ndarray] = deque(maxlen=self.window_frames)
         self.frames_seen = 0
-        self.frames_since_emit = 10**9
         self.last_label: str | None = None
         self.quiet_windows = 0
         self.candidate: str | None = None
         self.candidate_windows = 0
+        self.misses = 0
+        # Consecutive windows that were NOT a confident reading of last_label.
+        self.off_windows = 0
 
     def _wrist_motion(self) -> float:
         """Mean frame-to-frame wrist displacement, in shoulder-width units.
@@ -99,12 +113,6 @@ class SignSegmenter:
         vec = normalize_frame(np.asarray(raw_frame, dtype=np.float32))
         self.buffer.append(vec)
         self.frames_seen += 1
-        self.frames_since_emit += 1
-
-        # Webcam jitter may never close the motion gate. Release the latch
-        # after a bounded cooldown so the same sign can be made again.
-        if self.frames_since_emit > self.debounce_frames * 2:
-            self.last_label = None
 
         if len(self.buffer) < self.window_frames:
             return None
@@ -122,8 +130,7 @@ class SignSegmenter:
             # "want want want want want" and the phrase never settled long
             # enough to be sent. Requiring several consecutive quiet windows
             # distinguishes a hold inside a sign from a pause between signs.
-            self.candidate = None
-            self.candidate_windows = 0
+            self._clear_candidate()
             self.quiet_windows += 1
             if self.quiet_windows >= self.rest_windows:
                 self.last_label = None
@@ -136,22 +143,39 @@ class SignSegmenter:
     def accept(self, label: str, confidence: float) -> bool:
         """Decide whether a prediction should actually be emitted.
 
-        Require stable, confident predictions and suppress repeated windows
-        of the last sign until rest, a different sign, or the cooldown in
-        `push` releases the latch.
+        Require stable, confident predictions, and emit each held sign once.
+        The same sign may be emitted again only after a rest (see `push`) or
+        after `stability_windows` windows that were not that sign -- the hands
+        visibly left it. Never on a timer: a sign whose movement repeats, like
+        EAT, keeps reading as itself for as long as it is held.
         """
-        if confidence < self.confidence_threshold:
-            # An unsure reading breaks the run rather than extending it.
-            self.candidate = None
-            self.candidate_windows = 0
-            return False
+        confident = confidence >= self.confidence_threshold
 
-        # Hold the reading until it has been said the same way several times.
-        if label != self.candidate:
+        if self.last_label is not None:
+            if confident and label == self.last_label:
+                self.off_windows = 0
+            else:
+                self.off_windows += 1
+                if self.off_windows >= self.stability_windows:
+                    self.last_label = None
+                    self.off_windows = 0
+
+        if confident and label == self.candidate:
+            self.candidate_windows += 1
+            self.misses = 0
+        elif self.candidate is not None and self.misses < self.miss_tolerance:
+            # One stray window inside a run: neither counts nor breaks it.
+            self.misses += 1
+            return False
+        elif confident:
             self.candidate = label
             self.candidate_windows = 1
+            self.misses = 0
         else:
-            self.candidate_windows += 1
+            # An unsure reading breaks the run rather than extending it.
+            self._clear_candidate()
+            return False
+
         if self.candidate_windows < self.stability_windows:
             return False
 
@@ -159,14 +183,18 @@ class SignSegmenter:
             return False
 
         self.last_label = label
-        self.frames_since_emit = 0
+        self.off_windows = 0
         return True
+
+    def _clear_candidate(self) -> None:
+        self.candidate = None
+        self.candidate_windows = 0
+        self.misses = 0
 
     def reset(self) -> None:
         self.buffer.clear()
         self.frames_seen = 0
-        self.frames_since_emit = 10**9
         self.last_label = None
         self.quiet_windows = 0
-        self.candidate = None
-        self.candidate_windows = 0
+        self.off_windows = 0
+        self._clear_candidate()
