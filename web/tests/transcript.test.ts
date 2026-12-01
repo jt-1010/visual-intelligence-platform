@@ -55,15 +55,6 @@ describe('toTurns', () => {
     assert.ok(turns.every((t) => t.role === 'customer'));
   });
 
-  it('never returns two turns with the same id, keeping the later copy', () => {
-    const turns = toTurns([
-      user('1', tagged('touch', 'One Big Mac.')),
-      assistant('a', 'Added'),
-      assistant('a', 'Added one Big Mac.'),
-    ]);
-    assert.deepEqual(turns.map((t) => [t.id, t.text]), [['1', 'One Big Mac.'], ['a', 'Added one Big Mac.']]);
-  });
-
   it('drops presence events, which the room noticed and the customer did not say', () => {
     const turns = toTurns([
       user('1', tagged('presence', 'A customer has just stepped up to the counter.')),

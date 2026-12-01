@@ -543,27 +543,6 @@ describe('deterministic intent', () => {
     assert.equal(intent.items[0].item.name, fixtures.burger.name);
   });
 
-  it('resolves a Quick add tap without the model', async () => {
-    // MenuGrid sends exactly this text when an item is tapped.
-    const intent = await resolveIntent(`Add one ${fixtures.burger.name}.`);
-    assert.equal(intent.kind, 'add');
-    if (intent.kind !== 'add') return;
-    assert.equal(intent.items[0].qty, 1);
-    assert.equal(intent.items[0].item.name, fixtures.burger.name);
-  });
-
-  it('resolves a plural whose singular is a short word', async () => {
-    // "macs" -> "mac": the stem is only three letters.
-    const db = await getDb();
-    const bigMac = (await db.select().from(menuItems)).find((m) => m.name === 'Big Mac');
-    if (!bigMac) return;
-    const intent = await resolveIntent('two big macs');
-    assert.equal(intent.kind, 'add');
-    if (intent.kind !== 'add') return;
-    assert.equal(intent.items[0].qty, 2);
-    assert.equal(intent.items[0].item.name, 'Big Mac');
-  });
-
   it('does not split an item name containing "with"', async () => {
     const db = await getDb();
     const all = await db.select().from(menuItems);

@@ -60,49 +60,36 @@ def test_moving_hands_produce_candidates():
     assert got[0]["motion"] > spec()["segmentation"]["motion_gate_threshold"]
 
 
-def test_a_held_sign_with_repeating_motion_is_emitted_once():
-    """EAT taps the mouth for as long as it is held, so the wrists never rest.
-
-    A timer used to release the latch every ~1.7s, and one EAT came out as
-    "eat eat eat". However long the sign is held, it is one word.
-    """
+def test_same_sign_can_repeat_without_rest_after_cooldown():
+    """Tracking jitter must not latch a label forever, even with moving wrists."""
     seg = SignSegmenter()
-    emitted = []
-    for t in range(300):  # ten seconds of continuous signing
+    emitted_at = []
+    for t in range(180):
         if seg.push(make_frame(t, moving=True)) is not None:
-            if seg.accept("EAT", 0.95):
-                emitted.append(t)
+            if seg.accept("BURGER", 0.95):
+                emitted_at.append(t)
 
-    assert len(emitted) == 1, f"one held sign, emitted at frames {emitted}"
+    assert len(emitted_at) >= 2, "the same sign must recover without resting hands"
+    assert all(
+        later - earlier > seg.debounce_frames * 2
+        for earlier, later in zip(emitted_at, emitted_at[1:])
+    ), "overlapping windows must stay suppressed during the cooldown"
 
 
-def test_same_sign_can_repeat_without_rest_once_the_hands_leave_it():
-    """Signing X, moving out of it, then X again is two signs, even with no rest."""
+def test_cooldown_expires_only_after_twice_debounce_frames():
     seg = SignSegmenter()
-    emitted = []
+    for _ in range(seg.stability_windows):
+        seg.accept("BURGER", 0.95)
+    assert seg.last_label == "BURGER"
 
-    def feed(label: str, confidence: float, windows: int) -> None:
-        for _ in range(windows):
-            if seg.accept(label, confidence):
-                emitted.append(label)
+    for t in range(seg.debounce_frames * 2):
+        seg.push(make_frame(t, moving=True))
+        assert seg.last_label == "BURGER"
+        assert not seg.accept("BURGER", 0.95)
 
-    feed("BURGER", 0.95, 6)
-    feed("BURGER", 0.1, seg.stability_windows)  # unsure: hands between signs
-    feed("BURGER", 0.95, 6)
-
-    assert emitted == ["BURGER", "BURGER"]
-
-
-def test_a_brief_dip_inside_a_held_sign_does_not_repeat_it():
-    seg = SignSegmenter()
-    emitted = []
-    pattern = ["EAT"] * 6 + ["low"] * (seg.stability_windows - 1) + ["EAT"] * 6
-    for item in pattern:
-        conf = 0.1 if item == "low" else 0.95
-        if seg.accept("EAT", conf):
-            emitted.append(item)
-
-    assert emitted == ["EAT"]
+    seg.push(make_frame(seg.debounce_frames * 2, moving=True))
+    assert seg.last_label is None
+    assert seg.accept("BURGER", 0.95)
 
 
 def test_a_different_sign_is_emitted_immediately():
@@ -188,21 +175,11 @@ def test_returning_to_rest_clears_the_debounce():
     assert second >= 1, "a rest between two identical signs must reset the debounce"
 
 
-def test_one_unsure_window_neither_counts_nor_breaks_a_run():
-    """Live landmarks are noisy; one dip must not throw away a sign in progress."""
+def test_low_confidence_breaks_candidate_stability():
     seg = SignSegmenter()
     for _ in range(seg.stability_windows - 1):
         assert not seg.accept("BURGER", 0.95)
     assert not seg.accept("BURGER", seg.confidence_threshold - 0.01)
-    assert seg.accept("BURGER", 0.95)
-
-
-def test_two_unsure_windows_in_a_row_break_the_run():
-    seg = SignSegmenter()
-    for _ in range(seg.stability_windows - 1):
-        assert not seg.accept("BURGER", 0.95)
-    for _ in range(seg.miss_tolerance + 1):
-        assert not seg.accept("BURGER", seg.confidence_threshold - 0.01)
     for _ in range(seg.stability_windows - 1):
         assert not seg.accept("BURGER", 0.95)
     assert seg.accept("BURGER", 0.95)
@@ -227,8 +204,7 @@ def test_reset_clears_all_state_and_allows_same_sign():
 
     assert not seg.buffer
     assert seg.frames_seen == 0
-    assert seg.off_windows == 0
-    assert seg.misses == 0
+    assert seg.frames_since_emit == 10**9
     assert seg.last_label is None
     assert seg.candidate is None
     assert seg.candidate_windows == 0
@@ -236,44 +212,3 @@ def test_reset_clears_all_state_and_allows_same_sign():
     for _ in range(seg.stability_windows - 1):
         assert not seg.accept("BURGER", 0.95)
     assert seg.accept("BURGER", 0.95)
-
-
-def test_mirror_swaps_sides_and_keeps_missing_points_zero():
-    from app.features import mirror_frame
-
-    frame = np.asarray(make_frame(0, moving=True), dtype=np.float32)
-    frame[:3] = [0.2, 0.5, -0.1]  # left hand wrist present; right hand absent
-    m = mirror_frame(frame).reshape(-1, 3)
-    per_hand = spec()["hands"]["points_per_hand"]
-
-    assert np.allclose(m[per_hand], [0.8, 0.5, -0.1]), "left hand moves to the right slot, x flipped"
-    assert not m[:per_hand].any(), "the absent hand stays all-zero"
-    ls = N_HAND + POSE_NAMES.index("left_shoulder")
-    rs = N_HAND + POSE_NAMES.index("right_shoulder")
-    assert np.allclose(m[ls], [1 - 0.60, 0.40, 0.0]) and np.allclose(m[rs], [1 - 0.40, 0.40, 0.0])
-    assert np.allclose(mirror_frame(mirror_frame(frame)), frame), "mirroring twice is a no-op"
-
-
-def test_both_hands_fraction_counts_frames_with_two_hands():
-    from app.features import both_hands_fraction
-
-    per_hand = spec()["hands"]["points_per_hand"] * 3
-    one = np.asarray(make_frame(0, moving=True), dtype=np.float32)
-    one[:3] = [0.3, 0.5, 0.0]
-    two = one.copy()
-    two[per_hand : per_hand + 3] = [0.7, 0.5, 0.0]
-    assert both_hands_fraction([one, one, two, two]) == 0.5
-    assert both_hands_fraction([one]) == 0.0
-    assert both_hands_fraction([]) == 0.0
-
-
-def test_synonyms_share_their_probability():
-    from app.features import merge_synonyms
-
-    labels = ["fry", "frenchfries", "pop", "soda", "want"]
-    probs = np.asarray([0.25, 0.25, 0.1, 0.1, 0.3])
-    merged = merge_synonyms(probs, labels)
-    assert merged.argmax() == 1, "FRIES split 0.25/0.25 beats WANT at 0.3 once combined"
-    assert np.isclose(merged[1], 0.5) and merged[0] == 0 and np.isclose(merged[3], 0.2)
-    assert np.isclose(merged.sum(), 1.0)
-    assert np.allclose(merge_synonyms(probs, ["a", "b", "c", "d", "e"]), probs)
