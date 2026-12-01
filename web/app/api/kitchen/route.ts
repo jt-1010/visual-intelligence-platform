@@ -1,5 +1,5 @@
 import { generateText } from 'ai';
-import { getCart } from '@/lib/agent/cart';
+import { getConfirmedOrder } from '@/lib/agent/cart';
 import { activeBackend, getModel, type Backend } from '@/lib/agent/model';
 import { isLang, type Lang } from '@/lib/translate/languages';
 import { namesInstructions, parseNames, ticketText } from '@/lib/translate/kitchen';
@@ -24,15 +24,20 @@ async function translateNames(names: string[], lang: Lang): Promise<string[] | n
 }
 
 export async function POST(req: Request) {
-  const { sessionId, lang } = (await req.json()) as { sessionId?: unknown; lang?: unknown };
-  if (typeof sessionId !== 'string' || !sessionId) {
-    return Response.json({ error: 'sessionId is required' }, { status: 400 });
+  const { sessionId, orderNumber, lang } = (await req.json()) as {
+    sessionId?: unknown;
+    orderNumber?: unknown;
+    lang?: unknown;
+  };
+  if (typeof sessionId !== 'string' || !sessionId || typeof orderNumber !== 'number') {
+    return Response.json({ error: 'sessionId and orderNumber are required' }, { status: 400 });
   }
   const target = isLang(lang) ? lang : null;
 
-  const cart = await getCart(sessionId);
-  if (cart.lines.length === 0) {
-    return Response.json({ error: 'the order is empty' }, { status: 400 });
+  // Only a confirmed order reaches the kitchen.
+  const cart = await getConfirmedOrder(sessionId, orderNumber);
+  if (!cart) {
+    return Response.json({ error: 'confirm the order first' }, { status: 400 });
   }
 
   const english = cart.lines.map((l) =>

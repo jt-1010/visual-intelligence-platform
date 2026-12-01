@@ -59,7 +59,7 @@ export function Composer({ onSend, listening, speechSupported, disabled }: Props
           }
         }}
         placeholder="Type what you'd like…"
-        disabled={disabled}
+        // Not disabled while a reply comes in: that dropped what was being typed. Only sending waits.
         className="max-h-32 min-h-14 flex-1 resize-none rounded-control bg-transparent px-4 py-3.5 text-[1.125rem] leading-snug text-ink placeholder:text-ink-faint focus:outline-none disabled:opacity-50"
       />
 

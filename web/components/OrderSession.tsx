@@ -96,7 +96,7 @@ export function OrderSession({
   const [muted, setMuted] = useState(false);
   const [translateTo, setTranslateTo] = useState<Lang | null>(null);
   const [ticket, setTicket] = useState<Ticket | null>(null);
-  const [sendingToKitchen, setSendingToKitchen] = useState(false);
+  const [sentToKitchen, setSentToKitchen] = useState<number | null>(null);
   const [kitchenError, setKitchenError] = useState<string | null>(null);
 
   const transport = useMemo(
@@ -123,6 +123,10 @@ export function OrderSession({
   });
   const speech = useSpeech();
   const greetedRef = useRef(false);
+  const messageCountRef = useRef(0);
+  useEffect(() => {
+    messageCountRef.current = messages.length;
+  });
 
   // --- What the customer sees, and what gets spoken -------------------------
   const turns = useMemo(() => toTurns(messages), [messages]);
@@ -316,7 +320,7 @@ export function OrderSession({
   const pickGuess = useCallback(
     (label: string) => {
       setSignGuess(null);
-      resetGuess();
+      resetGuess(label);
       // Stray signs held while the question was open were not the answer.
       clearGlossRef.current();
       heldDuringPromptRef.current = false;
@@ -459,6 +463,9 @@ export function OrderSession({
     resetSign();
     if (greetedRef.current) return;
     greetedRef.current = true;
+    // Someone who started ordering before the camera noticed them needs no
+    // hello, and a late one replaced the open "which one?" with a greeting.
+    if (messageCountRef.current > 0) return;
     send(tagged("presence", "A customer has just stepped up to the counter."));
   }, [send, resetSign]);
 
@@ -537,28 +544,35 @@ export function OrderSession({
     [speech],
   );
 
-  const sendToKitchen = useCallback(async () => {
-    setSendingToKitchen(true);
-    setKitchenError(null);
+  const sendToKitchen = useCallback(async (orderNumber: number) => {
     try {
       const res = await fetch("/api/kitchen", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId, lang: translateTo }),
+        body: JSON.stringify({ sessionId, orderNumber, lang: translateTo }),
       });
       const data = (await res.json()) as Ticket & { error?: string };
       if (!res.ok) throw new Error(data.error ?? "could not send the order");
       setTicket(data);
+      setSentToKitchen(orderNumber);
+      // Queued, not cancelling: the customer's "Thanks for ordering" finishes first.
       // The kitchen hears it even when the customer-facing voice is muted.
-      speakTicket(data);
+      speech.speakIn(data.text, data.lang ? LANGUAGES[data.lang].speech : "en-US");
     } catch (e) {
       setKitchenError(
         e instanceof Error ? e.message : "could not send the order",
       );
-    } finally {
-      setSendingToKitchen(false);
     }
-  }, [sessionId, translateTo, speakTicket]);
+  }, [sessionId, translateTo, speech]);
+
+  // Confirming is what sends the order: one button, and "Sent to kitchen" is then true.
+  const kitchenOrderRef = useRef<number | null>(null);
+  const confirmedNumber = confirmedOrder?.orderNumber;
+  useEffect(() => {
+    if (confirmedNumber === undefined || kitchenOrderRef.current === confirmedNumber) return;
+    kitchenOrderRef.current = confirmedNumber;
+    void sendToKitchen(confirmedNumber);
+  }, [confirmedNumber, sendToKitchen]);
 
   const startOver = useCallback(() => {
     setMessages([]);
@@ -719,11 +733,7 @@ export function OrderSession({
           onConfirm={confirmOrder}
           onClear={startOver}
           busy={busy}
-          onSendToKitchen={sendToKitchen}
-          kitchenLanguage={
-            translateTo ? LANGUAGES[translateTo].native : "English"
-          }
-          sendingToKitchen={sendingToKitchen}
+          kitchenSent={confirmedNumber !== undefined && sentToKitchen === confirmedNumber}
         />
       </aside>
 

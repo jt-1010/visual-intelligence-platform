@@ -29,10 +29,8 @@ type Props = {
   busy: boolean;
   confirmedOrder?: ConfirmedOrder | null;
   onNewOrder?: () => void;
-  onSendToKitchen?: () => void;
-  /** Shown on the kitchen button, e.g. "Español"; English when translation is off. */
-  kitchenLanguage?: string;
-  sendingToKitchen?: boolean;
+  /** True once the confirmed order's ticket reached the kitchen. */
+  kitchenSent?: boolean;
 };
 
 /**
@@ -53,9 +51,7 @@ export function CartPanel({
   busy,
   confirmedOrder,
   onNewOrder,
-  onSendToKitchen,
-  kitchenLanguage = 'English',
-  sendingToKitchen = false,
+  kitchenSent = false,
 }: Props) {
   const lines = cart?.lines ?? [];
   const empty = lines.length === 0;
@@ -98,7 +94,8 @@ export function CartPanel({
           <p className="mt-1 text-right text-xs text-ink-soft">Includes tax</p>
         </section>
         <p role="status" className="animate-slide-up mt-5 flex items-center justify-center gap-2 text-sm font-bold text-action" style={{ animationDelay: '320ms' }}>
-          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-action" />Sent to kitchen display
+          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-action" />
+          {kitchenSent ? 'Sent to kitchen display' : 'Sending to kitchen…'}
         </p>
       </div>
       <div className="shrink-0 border-t border-line p-6">
@@ -186,17 +183,6 @@ export function CartPanel({
         >
           {empty ? 'Add something first' : 'Confirm order'}
         </button>
-
-        {onSendToKitchen && (
-          <button
-            type="button"
-            onClick={onSendToKitchen}
-            disabled={empty || busy || sendingToKitchen}
-            className="cart-action mt-3 min-h-12 w-full rounded-control border-2 border-sign bg-sign-soft px-6 text-[1.0625rem] font-bold text-sign hover:brightness-95 disabled:cursor-not-allowed disabled:border-line disabled:bg-sunk disabled:text-ink-faint"
-          >
-            {sendingToKitchen ? 'Sending…' : `Send to kitchen · ${kitchenLanguage}`}
-          </button>
-        )}
       </div>
     </aside>
   );

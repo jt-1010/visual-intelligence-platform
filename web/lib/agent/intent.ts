@@ -28,13 +28,38 @@ import { resolveMenuQuery, searchMenu, type MenuMatch } from './cart';
 
 export type ResolvedItem = { item: MenuMatch; qty: number };
 
+export type AskTopic = 'list' | 'price' | 'calories' | 'contents';
+
+/** Questions the menu can answer. The first pattern that matches wins. */
+const MENU_QUESTIONS: [RegExp, AskTopic][] = [
+  [/^how many calories (?:are |is )?(?:there )?(?:in|on) (.+)$/, 'calories'],
+  [/^(?:how much (?:is|are|does|do|for)|what(?:'s| is) the price (?:of|for)|price (?:of|for)) (.+?)(?: cost)?$/, 'price'],
+  [/^(?:what(?:'s| is) in|what comes (?:in|on|with)|what(?:'s| is) on|ingredients (?:of|in|for)) (.+)$/, 'contents'],
+  [/^what (?:kinds? of |sorts? of )?(.*?) ?do you (?:have|sell|got)$/, 'list'],
+  [/^do you (?:have|sell|got) (?:any )?(.+)$/, 'list'],
+];
+
+/** "how much is that" is about the conversation, not a menu item. */
+const PRONOUNS = new Set(['that', 'it', 'this', 'those', 'these', 'them', 'mine']);
+
 export type Intent =
   | { kind: 'none' }
   | { kind: 'readback' }
   | { kind: 'confirm' }
   | { kind: 'clear' }
   | { kind: 'add'; items: ResolvedItem[] }
-  | { kind: 'choose'; query: string; qty: number; options: MenuMatch[]; totalMatches: number };
+  | { kind: 'remove'; query: string }
+  | { kind: 'ask'; topic: AskTopic; query: string }
+  | { kind: 'set'; query: string; qty: number }
+  | {
+      kind: 'choose';
+      query: string;
+      qty: number;
+      options: MenuMatch[];
+      totalMatches: number;
+      /** Items in the same request that needed no question. */
+      alsoAdd: ResolvedItem[];
+    };
 
 /**
  * Asking what is in the order, which must be answered from the order.
@@ -175,6 +200,40 @@ export async function resolveIntent(rawText: string): Promise<Intent> {
   // still use the database rather than asking the model to recall the total.
   if (READ_BACK.some((p) => lower.includes(p))) return { kind: 'readback' };
 
+  // The answer to "Anything else?". The model replied to a bare "no" with
+  // "Added 1 Medium Soft Drink" again, for an item already in the order.
+  if (['no', 'nope', 'no thanks', 'no thank you', 'nothing else', 'nothing'].includes(affirmation.replace(/,/g, ''))) {
+    return { kind: 'readback' };
+  }
+
+  // Removals and quantity changes act on the order, never on the model's word:
+  // it answered "remove the fries" with "Removed 1 Large Fries" and called no tool.
+  const change = lower
+    .replace(/[.!?]+$/, '')
+    .replace(/^((please|actually|ok|okay|oh|um|can you|could you|i want to|i'd like to),?\s+)+/, '')
+    .trim();
+  const removal = change.match(/^(?:remove|delete|take off|take out|drop|cancel|no more)\s+(.+)$/);
+  if (removal) {
+    const query = removal[1].replace(/\b(the|my|a|an|please|from my order|off|from the order)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    if (query) return { kind: 'remove', query };
+  }
+  const setTo = change.match(/^(?:make (?:that|it)|change (?:that|it) to)\s+(\w+)\s+(.+)$/);
+  if (setTo) {
+    const qty = /^\d+$/.test(setTo[1]) ? Number(setTo[1]) : NUMBER_WORDS[setTo[1]];
+    if (qty !== undefined && qty >= 1 && qty <= 20) return { kind: 'set', query: setTo[2].trim(), qty };
+  }
+
+  // Menu questions are answered from the menu: the model listed desserts that
+  // do not exist and ingredients the menu has never held.
+  const asked = affirmation.replace(/[?.!]+$/, '').replace(/^(so|ok|okay|um|and),?\s+/, '');
+  for (const [pattern, topic] of MENU_QUESTIONS) {
+    const m = asked.match(pattern);
+    if (!m) continue;
+    const query = m[1].replace(/\b(a|an|the|any|some|your|you)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    if (PRONOUNS.has(query)) break;
+    return { kind: 'ask', topic, query };
+  }
+
   // Conversation, corrections and questions belong to the model.
   if (NOT_A_PLAIN_ADD.some((w) => mentions(lower, w))) return { kind: 'none' };
   if (text.includes('?')) return { kind: 'none' };
@@ -194,6 +253,7 @@ export async function resolveIntent(rawText: string): Promise<Intent> {
   if (segments.length === 0) return { kind: 'none' };
 
   const adds: ResolvedItem[] = [];
+  let question: Extract<Intent, { kind: 'choose' }> | null = null;
 
   for (const segment of segments) {
     const { qty, phrase: raw } = splitQuantity(segment);
@@ -211,20 +271,24 @@ export async function resolveIntent(rawText: string): Promise<Intent> {
       // Nothing recognisable: let the model explain, and offer alternatives.
       if (resolved.kind === 'none') return { kind: 'none' };
 
-      // One question at a time -- settle this before looking at the rest.
+      // One question at a time, but the clear items around it are still added;
+      // stopping here dropped "a large fries" from "two cokes and a large fries".
       if (resolved.kind === 'many') {
-        return {
+        question ??= {
           kind: 'choose',
           query: phrase,
           qty,
           options: resolved.options,
           totalMatches: resolved.totalMatches,
+          alsoAdd: [],
         };
+        continue;
       }
 
       adds.push({ item: resolved.item, qty });
     }
   }
 
+  if (question) return { ...question, alsoAdd: adds };
   return adds.length > 0 ? { kind: 'add', items: adds } : { kind: 'none' };
 }

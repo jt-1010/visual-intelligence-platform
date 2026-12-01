@@ -11,8 +11,24 @@ import {
 import { activeBackend, getModel } from '@/lib/agent/model';
 import { SYSTEM_PROMPT } from '@/lib/agent/prompt';
 import { buildTools } from '@/lib/agent/tools';
-import { resolveIntent } from '@/lib/agent/intent';
-import { addToCart, clearCart, confirmOrder, formatMoney, getCart } from '@/lib/agent/cart';
+import { resolveIntent, type ResolvedItem } from '@/lib/agent/intent';
+import {
+  addToCart,
+  clearCart,
+  confirmOrder,
+  formatMoney,
+  getCart,
+  removeFromCart,
+  setQuantity,
+  type CartView,
+  type MenuMatch,
+} from '@/lib/agent/cart';
+import { answerQuestion, claimsOrderChange } from '@/lib/agent/answers';
+
+/** "1 Big Mac $6.49, 1 Large Fries $3.49", straight from the order rows. */
+function describeCart(cart: CartView): string {
+  return cart.lines.map((l) => `${l.qty} ${l.name} ${formatMoney(l.lineTotalCents)}`).join(', ');
+}
 
 export const maxDuration = 30;
 
@@ -84,6 +100,81 @@ function say(writer: UIMessageStreamWriter, text: string) {
 }
 
 /**
+ * Offer items as "which one?" buttons. Emitted as an add_to_cart result so the
+ * UI renders the same choice it would for a tool call. Nothing is written.
+ */
+function writeChoice(
+  writer: UIMessageStreamWriter,
+  query: string,
+  qty: number,
+  options: MenuMatch[],
+  totalMatches: number,
+) {
+  const callId = `local-${Date.now()}`;
+  writer.write({
+    type: 'tool-input-available',
+    toolCallId: callId,
+    toolName: 'add_to_cart',
+    input: { item: query, quantity: qty },
+  });
+  writer.write({
+    type: 'tool-output-available',
+    toolCallId: callId,
+    output: {
+      added: false,
+      needsChoice: true,
+      askedFor: query,
+      totalMatches,
+      quantityTheyWanted: qty,
+      options: options.map((o) => ({ name: o.name, price: formatMoney(o.priceCents), calories: o.calories })),
+    },
+  });
+}
+
+/** Add resolved items, recording each as an add_to_cart result. Returns what was added. */
+async function addItems(
+  writer: UIMessageStreamWriter,
+  sessionId: string,
+  items: ResolvedItem[],
+): Promise<string[]> {
+  const added: string[] = [];
+  for (const { item, qty } of items) {
+    const result = await addToCart(sessionId, item.slug, qty);
+    if (!result.ok) continue;
+
+    added.push(`${result.added.qty} ${result.added.name} ${formatMoney(result.added.lineTotalCents)}`);
+
+    /*
+      Emitted as a completed add_to_cart call even though no model asked
+      for one. The UI decides whether a choice is still outstanding by
+      looking at the most recent add_to_cart result, so an add that left
+      no trace would leave the "which one?" buttons on screen after the
+      question had been answered.
+    */
+    const callId = `local-add-${result.added.lineId}`;
+    writer.write({
+      type: 'tool-input-available',
+      toolCallId: callId,
+      toolName: 'add_to_cart',
+      input: { item: item.slug, quantity: qty },
+    });
+    writer.write({
+      type: 'tool-output-available',
+      toolCallId: callId,
+      output: {
+        added: true,
+        item: {
+          name: result.added.name,
+          quantity: result.added.qty,
+          lineTotal: formatMoney(result.added.lineTotalCents),
+        },
+      },
+    });
+  }
+  return added;
+}
+
+/**
  * Answer an ordinary order without a language model.
  *
  * Every number in the reply is read from the row that was just written, so a
@@ -131,78 +222,55 @@ async function respondDeterministically(
               `Is that right?`,
           );
         }
+      } else if (intent.kind === 'remove' || intent.kind === 'set') {
+        const before = await getCart(sessionId);
+        if (before.lines.length === 0) {
+          say(writer, 'There is nothing in your order yet. What would you like?');
+        } else {
+          let done: string | null = null;
+          let after = before;
+          if (intent.kind === 'remove') {
+            const r = await removeFromCart(sessionId, intent.query);
+            if (r.ok && r.removed) done = `Removed ${r.removed.qty} ${r.removed.name}.`;
+            after = r.cart;
+          } else {
+            const r = await setQuantity(sessionId, intent.query, intent.qty);
+            if (r.ok && r.line) done = `You now have ${r.line.qty} ${r.line.name}.`;
+            after = r.cart;
+          }
+          if (!done) {
+            say(writer, `I couldn't find ${intent.query} in your order. You have ${describeCart(before)}.`);
+          } else {
+            say(
+              writer,
+              after.lines.length === 0
+                ? `${done} Your order is empty. What would you like?`
+                : `${done} Your total is ${formatMoney(after.totalCents)}. Anything else?`,
+            );
+          }
+        }
+      } else if (intent.kind === 'ask') {
+        const answer = await answerQuestion(intent);
+        if (answer.options.length > 0) {
+          writeChoice(writer, intent.query, 1, answer.options, answer.totalMatches);
+        }
+        say(writer, answer.text);
       } else if (intent.kind === 'choose') {
-        // Emitted as an add_to_cart result so the UI renders the same choice
-        // buttons it would for a tool call. Nothing is written to the order.
-        const callId = `local-${Date.now()}`;
-        writer.write({
-          type: 'tool-input-available',
-          toolCallId: callId,
-          toolName: 'add_to_cart',
-          input: { item: intent.query, quantity: intent.qty },
-        });
-        writer.write({
-          type: 'tool-output-available',
-          toolCallId: callId,
-          output: {
-            added: false,
-            needsChoice: true,
-            askedFor: intent.query,
-            totalMatches: intent.totalMatches,
-            quantityTheyWanted: intent.qty,
-            options: intent.options.map((o) => ({
-              name: o.name,
-              price: formatMoney(o.priceCents),
-              calories: o.calories,
-            })),
-          },
-        });
+        // The clear items go in first, so the question below is the latest add_to_cart result.
+        const added = await addItems(writer, sessionId, intent.alsoAdd);
+
+        writeChoice(writer, intent.query, intent.qty, intent.options, intent.totalMatches);
 
         const names = intent.options.map(
           (o, i) => `${i + 1}, ${o.name} ${formatMoney(o.priceCents)}`,
         );
         say(
           writer,
-          `We have ${intent.totalMatches} of those. Sign the number you want. ${names.join('. ')}.`,
+          (added.length > 0 ? `Added ${added.join(' and ')}. ` : '') +
+            `We have ${intent.totalMatches} of those. Sign the number you want. ${names.join('. ')}.`,
         );
       } else {
-        const added: string[] = [];
-        for (const { item, qty } of intent.items) {
-          const result = await addToCart(sessionId, item.slug, qty);
-          if (!result.ok) continue;
-
-          added.push(
-            `${result.added.qty} ${result.added.name} ${formatMoney(result.added.lineTotalCents)}`,
-          );
-
-          /*
-            Emitted as a completed add_to_cart call even though no model asked
-            for one. The UI decides whether a choice is still outstanding by
-            looking at the most recent add_to_cart result, so an add that left
-            no trace would leave the "which one?" buttons on screen after the
-            question had been answered.
-          */
-          const callId = `local-add-${result.added.lineId}`;
-          writer.write({
-            type: 'tool-input-available',
-            toolCallId: callId,
-            toolName: 'add_to_cart',
-            input: { item: item.slug, quantity: qty },
-          });
-          writer.write({
-            type: 'tool-output-available',
-            toolCallId: callId,
-            output: {
-              added: true,
-              item: {
-                name: result.added.name,
-                quantity: result.added.qty,
-                lineTotal: formatMoney(result.added.lineTotalCents),
-              },
-            },
-          });
-        }
-
+        const added = await addItems(writer, sessionId, intent.items);
         const cart = await getCart(sessionId);
         say(
           writer,
@@ -259,9 +327,41 @@ export async function POST(req: Request) {
   });
 
   return createUIMessageStreamResponse({
-    stream: toUIMessageStream({
-      stream: result.stream,
-      onError: (error) => explainError(error, backend),
+    stream: createUIMessageStream({
+      execute: async ({ writer }) => {
+        const called = new Set<string>();
+        let held = '';
+        const reader = toUIMessageStream({
+          stream: result.stream,
+          onError: (error) => explainError(error, backend),
+        }).getReader();
+        for (let next = await reader.read(); !next.done; next = await reader.read()) {
+          const part = next.value;
+          if (part.type === 'tool-input-available' && ORDER_TOOLS.has(part.toolName)) called.add(part.toolName);
+          // Text is held to the end of each block: a reply saying the order changed
+          // when no tool changed it is replaced with what the order really holds.
+          if (part.type === 'text-delta') {
+            held += part.delta;
+            continue;
+          }
+          if (part.type === 'text-end') {
+            const text = claimsOrderChange(held) && called.size === 0 ? await honestReply(sessionId) : held;
+            writer.write({ type: 'text-delta', id: part.id, delta: text });
+            held = '';
+          }
+          writer.write(part);
+        }
+      },
     }),
   });
+}
+
+const ORDER_TOOLS = new Set(['add_to_cart', 'remove_from_cart', 'confirm_order', 'clear_order']);
+
+async function honestReply(sessionId: string): Promise<string> {
+  const cart = await getCart(sessionId);
+  return cart.lines.length === 0
+    ? "Sorry, I didn't change your order. It is empty. What would you like?"
+    : `Sorry, I didn't change your order. You have ${describeCart(cart)}. ` +
+        `Your total is ${formatMoney(cart.totalCents)}. What would you like to change?`;
 }
