@@ -135,6 +135,9 @@ async def ws_sign(ws: WebSocket) -> None:
                 # they are holding right now is not emitted a second time.
                 if guesses:
                     guesses.reset()
+                # A picked answer counts as said, so it is not sent again a moment later.
+                if isinstance(msg.get("picked"), str):
+                    segmenter.hold(msg["picked"])
                 continue
             if msg.get("type") == "debug":
                 debug = bool(msg.get("on"))

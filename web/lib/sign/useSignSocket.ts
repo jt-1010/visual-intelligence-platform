@@ -155,9 +155,9 @@ export function useSignSocket(
   }, []);
 
   /** Re-arm "did you sign" offers without resetting sign recognition itself. */
-  const resetGuess = useCallback(() => {
+  const resetGuess = useCallback((picked?: string) => {
     const ws = socketRef.current;
-    if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'guess_reset' }));
+    if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'guess_reset', picked }));
   }, []);
 
   return { connected, send, reset, resetGuess, droppedFrames, status, debugWindow };

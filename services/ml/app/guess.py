@@ -1,10 +1,3 @@
-"""Best guesses for a sign the model was never confident about.
-
-Live, the classifier rarely clears the confidence threshold for a new signer,
-but the right sign is usually among its top few. Offering those as a choice
-turns "nothing happened" into one tap, without ever adding an item on a guess.
-"""
-
 from __future__ import annotations
 
 from typing import Callable, Sequence
@@ -31,21 +24,29 @@ def multi_length_probs(
 
 
 class GuessTracker:
-    """Collect readings while the hands are up; offer the top `k` when the attempt ends."""
+    """Collect readings while the hands are up; offer the top `k` when the attempt ends.
+
+    Live, the right sign is usually in the model's top few even when it never
+    clears the threshold, so asking beats both silence and guessing.
+    """
 
     def __init__(
         self,
         labels: list[str],
         k: int = 3,
         min_windows: int = 4,
-        max_windows: int = 16,
+        max_windows: int = 30,
         rest_frames: int = 10,
+        min_top: float = 0.12,
     ) -> None:
         self.labels = labels
         self.k = k
         self.min_windows = min_windows
+        # Asking mid-signing every ~2s (16 windows) read as nagging; ~4s while hands stay up.
         self.max_windows = max_windows
         self.rest_frames = rest_frames
+        # Below this the best guess is noise (live: "pizza 0.09"); real attempts topped 0.14+.
+        self.min_top = min_top
         self.reset()
 
     def reset(self) -> None:
@@ -76,8 +77,11 @@ class GuessTracker:
         self.total, self.windows = None, 0
         return None
 
-    def _offer(self) -> list[dict]:
+    def _offer(self) -> list[dict] | None:
         mean = self.total / self.windows
         top = np.argsort(-mean)[: self.k]
-        self.total, self.windows, self.waiting = None, 0, True
+        self.total, self.windows = None, 0
+        if mean[top[0]] < self.min_top:
+            return None
+        self.waiting = True
         return [{"label": self.labels[i], "prob": round(float(mean[i]), 3)} for i in top]

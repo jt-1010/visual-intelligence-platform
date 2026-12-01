@@ -8,13 +8,7 @@ type Props = {
   onDismiss: () => void;
 };
 
-/**
- * "Did you sign...?" when the model was unsure.
- *
- * Live, the right sign is usually in the model's top three even when it is not
- * first, so asking costs one tap. Picking the top guess automatically would add
- * the wrong food most of the time.
- */
+// Asked instead of auto-picking: the model's first guess was usually the wrong food.
 export function SignGuessPrompt({ options, onPick, onDismiss }: Props) {
   return (
     <section

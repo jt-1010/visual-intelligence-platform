@@ -75,6 +75,11 @@ class SignSegmenter:
         # counts toward the run nor ends it; two in a row still do.
         self.miss_tolerance: int = s.get("miss_tolerance", 1)
 
+        # Unsure windows before a held sign counts as left (~1.6s); at ~0.4s live dips turned one EAT into "eat eat".
+        self.release_windows: int = s.get("release_windows", 12)
+        # Handless frames that count as lowered hands: the pause on cameras whose wrist jitter never closes the motion gate.
+        self.handless_release_frames: int = s.get("handless_release_frames", 8)
+
         self.target_frames: int = spec()["frames"]
         self.pose_names: list[str] = spec()["pose_index_names"]
         self.n_hand: int = spec()["hands"]["count"] * spec()["hands"]["points_per_hand"]
@@ -89,6 +94,8 @@ class SignSegmenter:
         self.misses = 0
         # Consecutive windows that were NOT a confident reading of last_label.
         self.off_windows = 0
+        self.saw_hands = False
+        self.handless_frames = 0
 
     def _wrist_motion(self) -> float:
         """Mean frame-to-frame wrist displacement, in shoulder-width units.
@@ -110,9 +117,22 @@ class SignSegmenter:
 
     def push(self, raw_frame: list[float]) -> dict | None:
         """Feed one frame. Returns a sign event, or None."""
-        vec = normalize_frame(np.asarray(raw_frame, dtype=np.float32))
+        raw = np.asarray(raw_frame, dtype=np.float32)
+        vec = normalize_frame(raw)
         self.buffer.append(vec)
         self.frames_seen += 1
+
+        # Undetected hand points are exactly zero.
+        if np.any(raw[: self.n_hand * self.dims] != 0):
+            self.saw_hands = True
+            self.handless_frames = 0
+        else:
+            self.handless_frames += 1
+            if self.saw_hands and self.handless_frames >= self.handless_release_frames:
+                self.last_label = None
+                self.off_windows = 0
+                self._clear_candidate()
+                self.saw_hands = False
 
         if len(self.buffer) < self.window_frames:
             return None
@@ -144,10 +164,10 @@ class SignSegmenter:
         """Decide whether a prediction should actually be emitted.
 
         Require stable, confident predictions, and emit each held sign once.
-        The same sign may be emitted again only after a rest (see `push`) or
-        after `stability_windows` windows that were not that sign -- the hands
-        visibly left it. Never on a timer: a sign whose movement repeats, like
-        EAT, keeps reading as itself for as long as it is held.
+        The same sign may be emitted again only after a rest or lowered hands
+        (see `push`), or after `release_windows` windows that were not that
+        sign -- the hands visibly left it. Never on a timer: a sign whose
+        movement repeats, like EAT, keeps reading as itself while held.
         """
         confident = confidence >= self.confidence_threshold
 
@@ -156,7 +176,7 @@ class SignSegmenter:
                 self.off_windows = 0
             else:
                 self.off_windows += 1
-                if self.off_windows >= self.stability_windows:
+                if self.off_windows >= self.release_windows:
                     self.last_label = None
                     self.off_windows = 0
 
@@ -186,6 +206,12 @@ class SignSegmenter:
         self.off_windows = 0
         return True
 
+    def hold(self, label: str) -> None:
+        """Treat `label` as just emitted: the person picked it from "did you sign"."""
+        self.last_label = label
+        self.off_windows = 0
+        self._clear_candidate()
+
     def _clear_candidate(self) -> None:
         self.candidate = None
         self.candidate_windows = 0
@@ -197,4 +223,6 @@ class SignSegmenter:
         self.last_label = None
         self.quiet_windows = 0
         self.off_windows = 0
+        self.saw_hands = False
+        self.handless_frames = 0
         self._clear_candidate()
