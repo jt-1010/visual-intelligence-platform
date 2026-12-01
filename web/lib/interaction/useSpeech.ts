@@ -64,6 +64,10 @@ function completeSentences(text: string): { sentences: string[]; rest: string } 
 export function useSpeech() {
   const [speaking, setSpeaking] = useState(false);
   const spoken = useRef({ id: '', upTo: 0 });
+  // Utterances queued but not finished. `speaking` must be true from the moment
+  // one is queued: waiting for onstart left a gap where the microphone reopened
+  // and heard the terminal's own first words as the customer's.
+  const queued = useRef({ count: 0, generation: 0 });
 
   const supported = useSyncExternalStore(
     NEVER_CHANGES,
@@ -87,8 +91,17 @@ export function useSpeech() {
         voices.find((v) => v.lang.toLowerCase().startsWith(prefix));
       if (voice) utterance.voice = voice;
     }
-    utterance.onstart = () => setSpeaking(true);
-    utterance.onend = () => setSpeaking(window.speechSynthesis.pending);
+    const generation = queued.current.generation;
+    const done = () => {
+      // Ignore utterances that cancel() already discarded.
+      if (generation !== queued.current.generation) return;
+      queued.current.count = Math.max(0, queued.current.count - 1);
+      if (queued.current.count === 0) setSpeaking(false);
+    };
+    utterance.onend = done;
+    utterance.onerror = done;
+    queued.current.count++;
+    setSpeaking(true);
     window.speechSynthesis.speak(utterance);
   }, []);
 
@@ -130,6 +143,7 @@ export function useSpeech() {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
+    queued.current = { count: 0, generation: queued.current.generation + 1 };
     setSpeaking(false);
   }, []);
 
@@ -218,7 +232,9 @@ export function useSpeechRecognition(
       if (!enabledRef.current || deniedRef.current) return;
       if (restartTimer.current) clearTimeout(restartTimer.current);
       restartTimer.current = setTimeout(() => {
-        if (!enabledRef.current) return;
+        // Chrome gives recognition to one tab at a time; a background tab that
+        // keeps restarting steals it back every 400 ms and both flicker.
+        if (!enabledRef.current || document.hidden) return;
         try {
           rec.start();
         } catch {
@@ -227,8 +243,23 @@ export function useSpeechRecognition(
       }, 400);
     };
 
+    // Release the microphone when the tab is hidden and take it back when shown.
+    const onVisibility = () => {
+      if (document.hidden) {
+        rec.abort();
+      } else if (enabledRef.current) {
+        try {
+          rec.start();
+        } catch {
+          // Already running.
+        }
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
     recRef.current = rec;
     return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
       enabledRef.current = false;
       if (restartTimer.current) clearTimeout(restartTimer.current);
       rec.abort();
@@ -243,6 +274,8 @@ export function useSpeechRecognition(
     if (!rec) return;
 
     if (enabled) {
+      // Permission may have been granted since the last refusal; try once more.
+      deniedRef.current = false;
       try {
         rec.start();
       } catch {
@@ -250,7 +283,9 @@ export function useSpeechRecognition(
       }
     } else {
       if (restartTimer.current) clearTimeout(restartTimer.current);
-      rec.stop();
+      // abort, not stop: stop() still transcribes what was heard so far, which
+      // can be the start of the terminal's own reply.
+      rec.abort();
     }
   }, [enabled]);
 
