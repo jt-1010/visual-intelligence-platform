@@ -218,8 +218,8 @@ async function respondDeterministically(
           );
           say(
             writer,
-            `You have ${lines.join(', ')}. Your total is ${formatMoney(cart.totalCents)}. ` +
-              `Is that right?`,
+            `You have ${lines.join(', ')}. Your total with tax is ${formatMoney(cart.totalCents)}. ` +
+              `Sign YES or tap Confirm order to place it.`,
           );
         }
       } else if (intent.kind === 'remove' || intent.kind === 'set') {
@@ -245,7 +245,7 @@ async function respondDeterministically(
               writer,
               after.lines.length === 0
                 ? `${done} Your order is empty. What would you like?`
-                : `${done} Your total is ${formatMoney(after.totalCents)}. Anything else?`,
+                : `${done} Your total with tax is ${formatMoney(after.totalCents)}. Anything else?`,
             );
           }
         }
@@ -276,7 +276,7 @@ async function respondDeterministically(
           writer,
           added.length === 0
             ? 'Sorry, I could not add that. Please try again.'
-            : `Added ${added.join(' and ')}. Your total is ${formatMoney(cart.totalCents)}. Anything else?`,
+            : `Added ${added.join(' and ')}. Your total with tax is ${formatMoney(cart.totalCents)}. Anything else? Sign NO if that is all.`,
         );
       }
 
@@ -363,5 +363,5 @@ async function honestReply(sessionId: string): Promise<string> {
   return cart.lines.length === 0
     ? "Sorry, I didn't change your order. It is empty. What would you like?"
     : `Sorry, I didn't change your order. You have ${describeCart(cart)}. ` +
-        `Your total is ${formatMoney(cart.totalCents)}. What would you like to change?`;
+        `Your total with tax is ${formatMoney(cart.totalCents)}. What would you like to change?`;
 }

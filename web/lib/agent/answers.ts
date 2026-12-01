@@ -41,7 +41,7 @@ async function find(query: string): Promise<MenuMatch[]> {
 
 /** Does this reply say the order changed? Checked against the tools actually called. */
 export function claimsOrderChange(text: string): boolean {
-  return /\b(added|removed|taken off|you now have|we have \d+ of those now|is confirmed|your total is)\b/i.test(text);
+  return /\b(added|removed|taken off|you now have|we have \d+ of those now|is confirmed|your total)\b/i.test(text);
 }
 
 /** Answer a menu question from the rows alone: nothing here can be invented. */
