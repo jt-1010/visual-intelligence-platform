@@ -94,6 +94,9 @@ export function OrderSession({
     The toggle stays for the room this stands in, not for the customer.
   */
   const [muted, setMuted] = useState(false);
+  // Mic only: the terminal keeps talking, but stops hearing the room, so
+  // someone can sign without what they (or anyone nearby) say being typed in.
+  const [micMuted, setMicMuted] = useState(false);
   const [translateTo, setTranslateTo] = useState<Lang | null>(null);
   const [ticket, setTicket] = useState<Ticket | null>(null);
   const [sendingToKitchen, setSendingToKitchen] = useState(false);
@@ -421,7 +424,7 @@ export function OrderSession({
     it while `busy` keeps room noise out of the gap between question and reply.
   */
   const answering = status === "submitted" || status === "streaming";
-  const speechHandsFree = !muted && !speech.speaking && !answering;
+  const speechHandsFree = !muted && !micMuted && !speech.speaking && !answering;
   const recognition = useSpeechRecognition(
     useCallback(
       (text: string) => {
@@ -687,6 +690,24 @@ export function OrderSession({
             className="flex min-h-16 flex-1 items-center justify-center gap-3 rounded-panel bg-action text-[1.375rem] font-bold text-on-action transition hover:bg-action-hover"
           >
             Open menu
+          </button>
+          <button
+            type="button"
+            onClick={() => setMicMuted((m) => !m)}
+            aria-pressed={micMuted}
+            aria-label={micMuted ? "Turn microphone on" : "Turn microphone off"}
+            title={micMuted ? "Microphone off: speech is ignored" : "Microphone on"}
+            className={[
+              "flex min-h-16 w-24 shrink-0 flex-col items-center justify-center rounded-panel border-2 text-[0.9375rem] font-bold transition",
+              micMuted
+                ? "border-danger bg-danger-soft text-danger"
+                : "border-line-strong bg-card text-ink hover:border-ink-soft",
+            ].join(" ")}
+          >
+            <span aria-hidden="true" className="text-[1.5rem] leading-none">
+              {micMuted ? "🚫" : "🎤"}
+            </span>
+            <span className="mt-1">{micMuted ? "Mic off" : "Mic on"}</span>
           </button>
           <button
             type="button"
