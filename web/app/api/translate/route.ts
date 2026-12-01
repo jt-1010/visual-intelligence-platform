@@ -1,8 +1,11 @@
 import { generateText } from 'ai';
 import { activeBackend, getModel, type Backend } from '@/lib/agent/model';
 import {
+  cleanReplyTranslation,
   cleanTranslation,
   isLang,
+  replyTranslationInstructions,
+  replyTranslationPrompt,
   translationInstructions,
   translationPrompt,
 } from '@/lib/translate/languages';
@@ -11,7 +14,9 @@ export const maxDuration = 30;
 
 export async function POST(req: Request) {
   const started = performance.now();
-  const { text, lang } = (await req.json()) as { text?: unknown; lang?: unknown };
+  const { text, lang, kind } = (await req.json()) as { text?: unknown; lang?: unknown; kind?: unknown };
+  // 'reply' is the terminal's English; anything else is the customer's sign gloss.
+  const isReply = kind === 'reply';
 
   if (typeof text !== 'string' || !text.trim()) {
     return Response.json({ error: 'text is required' }, { status: 400 });
@@ -26,12 +31,14 @@ export async function POST(req: Request) {
   try {
     const result = await generateText({
       model: getModel(backend),
-      instructions: translationInstructions(lang),
-      prompt: translationPrompt(text, lang),
+      instructions: isReply ? replyTranslationInstructions(lang) : translationInstructions(lang),
+      prompt: isReply ? replyTranslationPrompt(text, lang) : translationPrompt(text, lang),
       temperature: 0,
-      maxOutputTokens: 120,
+      maxOutputTokens: isReply ? 400 : 120,
     });
-    const translation = cleanTranslation(result.text, lang);
+    const translation = isReply
+      ? cleanReplyTranslation(result.text, lang)
+      : cleanTranslation(result.text, lang);
     console.log(
       `[translate] backend=${backend} lang=${lang} ${Math.round(performance.now() - started)}ms`,
     );

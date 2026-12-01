@@ -5,6 +5,8 @@ import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport } from 'ai';
 import { CameraStage } from './CameraStage';
 import { DetectionPanel } from './DetectionPanel';
+import { SignDebugPanel } from './SignDebugPanel';
+import { SignGuessPrompt } from './SignGuessPrompt';
 import { CaptionPanel } from './CaptionPanel';
 import { CartPanel, type Cart } from './CartPanel';
 import type { MenuItem } from './MenuGrid';
@@ -15,7 +17,7 @@ import { LanguagePicker } from "./LanguagePicker";
 import { KitchenTicket, type Ticket } from "./KitchenTicket";
 import { LANGUAGES, type Lang } from "@/lib/translate/languages";
 import { useTranslations } from "@/lib/translate/useTranslations";
-import { useSignSocket, type SignEvent } from "@/lib/sign/useSignSocket";
+import { useSignSocket, type SignEvent, type SignGuess } from "@/lib/sign/useSignSocket";
 import { useGlossBuffer } from "@/lib/interaction/useGlossBuffer";
 import { useSpeech, useSpeechRecognition } from "@/lib/interaction/useSpeech";
 import {
@@ -147,9 +149,11 @@ export function OrderSession({
     return null;
   }, [turns]);
   const latestSignRef = useRef(latestSignId);
+  const latestReplyRef = useRef(reply?.id);
   const mutedRef = useRef(muted);
   useEffect(() => {
     latestSignRef.current = latestSignId;
+    latestReplyRef.current = reply?.id;
     mutedRef.current = muted;
   });
 
@@ -160,10 +164,14 @@ export function OrderSession({
   const translations = useTranslations(
     turns,
     translateTo,
+    status === "streaming" ? (reply?.id ?? null) : null,
     useCallback(
       (turnId: string, text: string, lang: Lang) => {
-        // Only the sign just made is read aloud; switching language must not replay history.
-        if (!mutedRef.current && turnId === latestSignRef.current)
+        // Only the newest sign or reply is read aloud; switching language must not replay history.
+        if (
+          !mutedRef.current &&
+          (turnId === latestSignRef.current || turnId === latestReplyRef.current)
+        )
           speakTranslation(text, lang);
       },
       [speakTranslation],
@@ -198,10 +206,46 @@ export function OrderSession({
   // --- Sign input ----------------------------------------------------------
   // Bridge socket events to the buffer so phrase flushes can reset the socket.
   const addGlossRef = useRef<(label: string) => void>(() => {});
-  const sign = useSignSocket((event: SignEvent) => {
-    addGlossRef.current(event.label);
+  const [lastSign, setLastSign] = useState<SignEvent | null>(null);
+  const [signGuess, setSignGuess] = useState<SignGuess[] | null>(null);
+  const signGuessRef = useRef(signGuess);
+  const pickGuessRef = useRef<(label: string) => void>(() => {});
+  useEffect(() => {
+    signGuessRef.current = signGuess;
   });
+  const sign = useSignSocket(
+    (event: SignEvent) => {
+      setLastSign(event);
+      // While "did you sign" is open, a number sign answers it.
+      const open = signGuessRef.current;
+      const n = CHOICE_NUMBERS[event.label.toLowerCase()];
+      if (open && n !== undefined && n <= open.length) {
+        pickGuessRef.current(open[n - 1].label);
+        return;
+      }
+      addGlossRef.current(event.label);
+    },
+    tuning,
+    setSignGuess,
+  );
   const { reset: resetSign } = sign;
+
+  // Answering re-arms the server, which offers nothing new until then.
+  const pickGuess = useCallback(
+    (label: string) => {
+      setSignGuess(null);
+      resetSign();
+      addGlossRef.current(label);
+    },
+    [resetSign],
+  );
+  const dismissGuess = useCallback(() => {
+    setSignGuess(null);
+    resetSign();
+  }, [resetSign]);
+  useEffect(() => {
+    pickGuessRef.current = pickGuess;
+  }, [pickGuess]);
 
   const glossBuffer = useGlossBuffer(
     useCallback(
@@ -304,9 +348,10 @@ export function OrderSession({
 
   // --- Speak the response as it streams ------------------------------------
   useEffect(() => {
-    if (muted || !reply) return;
+    // With a language picked, the reply is spoken once translated instead.
+    if (muted || !reply || translateTo) return;
     speech.speakStreaming(reply.id, reply.text);
-  }, [reply, muted, speech]);
+  }, [reply, muted, speech, translateTo]);
 
   // --- On turn end: finish speaking, refresh the cart -----------------------
   const refreshCart = useCallback(async () => {
@@ -331,7 +376,7 @@ export function OrderSession({
   // Keep speech completion tied to the finish event.
   useEffect(() => {
     finishRef.current = (messageId: string, finalText: string) => {
-      if (!muted && finalText) speech.flush(messageId, finalText);
+      if (!muted && !translateTo && finalText) speech.flush(messageId, finalText);
       void refreshCart();
     };
   });
@@ -429,6 +474,10 @@ export function OrderSession({
           />
         </div>
 
+        {signGuess && (
+          <SignGuessPrompt options={signGuess} onPick={pickGuess} onDismiss={dismissGuess} />
+        )}
+
         {choice && (
           <ChoicePrompt
             choice={choice}
@@ -487,6 +536,14 @@ export function OrderSession({
       </main>
 
       <aside className="flex w-[22rem] shrink-0 flex-col gap-4 xl:w-[26rem]">
+        {tuning && (
+          <SignDebugPanel
+            connected={sign.connected}
+            status={sign.status}
+            window={sign.debugWindow}
+            lastSign={lastSign}
+          />
+        )}
         {/* The two controls people reach for most, big enough to find at a glance. */}
         <div className="flex shrink-0 gap-3">
           <button

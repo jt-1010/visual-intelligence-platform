@@ -41,6 +41,30 @@ export function translationPrompt(gloss: string, lang: Lang): string {
   return `Gloss: ${gloss.trim().toLowerCase()}\n${LANGUAGES[lang].name}:`;
 }
 
+export function replyTranslationInstructions(lang: Lang): string {
+  const { name } = LANGUAGES[lang];
+  return [
+    `You translate what a restaurant ordering terminal says to its customer from English into natural ${name}.`,
+    'Keep every price, number and quantity exactly as written. Menu item names may stay in English.',
+    'Do not add, remove or answer anything; translate only.',
+    `Reply with the ${name} text only, on one line. No quotes, no notes, no romanization.`,
+  ].join('\n');
+}
+
+/**
+ * A reply can span lines, and the model mangles prices: it splits them
+ * ("$6. 49", read aloud as two numbers) and turns $ into ￥ in Chinese.
+ */
+export function cleanReplyTranslation(raw: string, lang: Lang): string {
+  return cleanTranslation(raw.replace(/\s*\r?\n\s*/g, ' '), lang)
+    .replace(/[￥¥](?=\d)/g, '$')
+    .replace(/(\$\d+)\.\s+(\d{2})\b/g, '$1.$2');
+}
+
+export function replyTranslationPrompt(reply: string, lang: Lang): string {
+  return `English: ${reply.trim()}\n${LANGUAGES[lang].name}:`;
+}
+
 /** Small models still echo labels or wrap the answer in quotes; keep the sentence only. */
 export function cleanTranslation(raw: string, lang: Lang): string {
   const label = new RegExp(`^\\s*(${LANGUAGES[lang].name}|Translation)\\s*[:：]\\s*`, 'i');

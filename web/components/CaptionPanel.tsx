@@ -125,24 +125,32 @@ export function CaptionPanel({
             // the display size. Older replies stay legible but step back.
             const newest = turn === focus;
             return (
-              <p
-                key={turn.id}
-                className={
-                  newest
-                    ? "max-w-[34ch] text-balance text-[clamp(1.5rem,2.2vw,2.125rem)] font-bold leading-[1.15] tracking-[-0.015em] text-ink"
-                    : "max-w-[68ch] text-[1.1875rem] leading-relaxed text-ink-soft"
-                }
-              >
-                {turn.text}
-                {newest && thinking && (
-                  <span
-                    aria-hidden="true"
-                    className="caret ml-1 inline-block text-action"
-                  >
-                    ▌
-                  </span>
+              <div key={turn.id}>
+                <p
+                  className={
+                    newest
+                      ? "max-w-[34ch] text-balance text-[clamp(1.5rem,2.2vw,2.125rem)] font-bold leading-[1.15] tracking-[-0.015em] text-ink"
+                      : "max-w-[68ch] text-[1.1875rem] leading-relaxed text-ink-soft"
+                  }
+                >
+                  {turn.text}
+                  {newest && thinking && (
+                    <span
+                      aria-hidden="true"
+                      className="caret ml-1 inline-block text-action"
+                    >
+                      ▌
+                    </span>
+                  )}
+                </p>
+                {translateTo && !(newest && thinking) && (
+                  <TranslationLine
+                    lang={translateTo}
+                    translation={translations[turn.id]}
+                    onSpeak={onSpeakTranslation}
+                  />
                 )}
-              </p>
+              </div>
             );
           })}
 

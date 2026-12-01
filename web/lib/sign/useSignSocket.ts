@@ -16,6 +16,22 @@ export type SignStatus = {
   model: string;
   /** False until a real model is trained. The UI must not imply otherwise. */
   ready: boolean;
+  /** Every sign the model knows, in the order of `SignDebugWindow.probs`. */
+  labels: string[];
+  /** Confidence a sign needs before it is sent on. */
+  threshold: number;
+};
+
+/** One of the model's best guesses for a sign it was not confident about. */
+export type SignGuess = { label: string; prob: number };
+
+/** What the model made of one window, sent only when debug is on. */
+export type SignDebugWindow = {
+  probs: number[];
+  motion: number;
+  accepted: boolean;
+  /** performance.now() when it arrived, to tell a live reading from a stale one. */
+  at: number;
 };
 
 const WS_URL =
@@ -36,18 +52,32 @@ const WS_URL =
  *   recogniser is offline, because "signing does nothing" with no explanation
  *   is the worst possible experience for the exact user this is built for.
  */
-export function useSignSocket(onSign: (e: SignEvent) => void) {
+export function useSignSocket(
+  onSign: (e: SignEvent) => void,
+  debug = false,
+  onGuess?: (options: SignGuess[]) => void,
+) {
   const [connected, setConnected] = useState(false);
   const [droppedFrames, setDroppedFrames] = useState(0);
-  const [status, setStatus] = useState<SignStatus>({ model: 'unknown', ready: false });
+  const [status, setStatus] = useState<SignStatus>({ model: 'unknown', ready: false, labels: [], threshold: 0 });
+  const [debugWindow, setDebugWindow] = useState<SignDebugWindow | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
   const onSignRef = useRef(onSign);
+  const onGuessRef = useRef(onGuess);
   const retryRef = useRef(0);
+  const debugRef = useRef(debug);
 
   // Assigned after render, not during it.
   useEffect(() => {
     onSignRef.current = onSign;
+    onGuessRef.current = onGuess;
   });
+
+  useEffect(() => {
+    debugRef.current = debug;
+    const ws = socketRef.current;
+    if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'debug', on: debug }));
+  }, [debug]);
 
   useEffect(() => {
     // Scoped to THIS effect run, not to the component. React StrictMode mounts
@@ -67,13 +97,18 @@ export function useSignSocket(onSign: (e: SignEvent) => void) {
       ws.onopen = () => {
         setConnected(true);
         retryRef.current = 0;
+        if (debugRef.current) ws.send(JSON.stringify({ type: 'debug', on: true }));
       };
 
       ws.onmessage = (ev) => {
         try {
           const data = JSON.parse(ev.data);
           if (data.type === 'sign') onSignRef.current(data as SignEvent);
-          else if (data.type === 'status') setStatus({ model: data.model, ready: data.ready });
+          else if (data.type === 'guess') onGuessRef.current?.(data.options as SignGuess[]);
+          else if (data.type === 'debug')
+            setDebugWindow({ probs: data.probs, motion: data.motion, accepted: data.accepted, at: performance.now() });
+          else if (data.type === 'status')
+            setStatus({ model: data.model, ready: data.ready, labels: data.labels ?? [], threshold: data.threshold ?? 0 });
           else if (data.type === 'error') console.warn('[sign] service error:', data.message);
         } catch {
           console.warn('[sign] unparseable message', ev.data);
@@ -119,5 +154,5 @@ export function useSignSocket(onSign: (e: SignEvent) => void) {
     if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'reset' }));
   }, []);
 
-  return { connected, send, reset, droppedFrames, status };
+  return { connected, send, reset, droppedFrames, status, debugWindow };
 }

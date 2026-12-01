@@ -7,12 +7,31 @@ import type { Lang } from './languages';
 export type Translation = { lang: Lang; text: string } | { lang: Lang; failed: true };
 
 /**
- * Translates every signed turn into `lang`, once per turn and language.
+ * Signed turns and the terminal's finished replies, newest first so the reply
+ * just given is not queued behind history. A reply still streaming is skipped:
+ * translating it now would cache half a sentence.
+ */
+export function translatableTurns(
+  turns: Turn[],
+  streamingId: string | null,
+): { turn: Turn; kind: 'sign' | 'reply' }[] {
+  const out: { turn: Turn; kind: 'sign' | 'reply' }[] = [];
+  for (let i = turns.length - 1; i >= 0; i--) {
+    const turn = turns[i];
+    if (turn.channel === 'sign') out.push({ turn, kind: 'sign' });
+    else if (turn.role === 'terminal' && turn.id !== streamingId) out.push({ turn, kind: 'reply' });
+  }
+  return out;
+}
+
+/**
+ * Translates signed turns and replies into `lang`, once per turn and language.
  * Returns translations keyed by turn id for the current language only.
  */
 export function useTranslations(
   turns: Turn[],
   lang: Lang | null,
+  streamingId: string | null,
   onTranslated?: (turnId: string, text: string, lang: Lang) => void,
 ): Record<string, Translation> {
   const [results, setResults] = useState<Record<string, Translation>>({});
@@ -25,8 +44,7 @@ export function useTranslations(
 
   useEffect(() => {
     if (!lang) return;
-    for (const turn of turns) {
-      if (turn.channel !== 'sign') continue;
+    for (const { turn, kind } of translatableTurns(turns, streamingId)) {
       const key = `${turn.id}:${lang}`;
       if (requested.current.has(key)) continue;
       requested.current.add(key);
@@ -34,7 +52,7 @@ export function useTranslations(
       fetch('/api/translate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: turn.text, lang }),
+        body: JSON.stringify({ text: turn.text, lang, kind }),
       })
         .then(async (res) => {
           const data = (await res.json()) as { translation?: string };
@@ -46,7 +64,7 @@ export function useTranslations(
           setResults((r) => ({ ...r, [key]: { lang, failed: true } }));
         });
     }
-  }, [turns, lang]);
+  }, [turns, lang, streamingId]);
 
   const current: Record<string, Translation> = {};
   if (lang) {
