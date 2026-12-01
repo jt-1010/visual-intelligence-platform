@@ -76,21 +76,26 @@ function explainError(error: unknown, backend: string): string {
   return `The assistant could not respond (${backend} backend). Check the server log for details.`;
 }
 
-/** The plain text the customer sent, with its channel tag removed. */
-function lastUserText(messages: UIMessage[]): string {
+/** The raw text of the customer's last message, channel tag included. */
+function lastUserMessage(messages: UIMessage[]): string {
   for (let i = messages.length - 1; i >= 0; i--) {
     const message = messages[i];
     if (message.role !== 'user') continue;
-    const text = message.parts
+    return message.parts
       .filter((p): p is { type: 'text'; text: string } => p.type === 'text')
       .map((p) => p.text)
       .join('')
       .trim();
-    // Presence is the room noticing someone, not a request. The model greets.
-    if (/^\[PRESENCE\]/.test(text)) return '';
-    return text.replace(/^\[[A-Z]+\]\s*/, '');
   }
   return '';
+}
+
+/** The plain text the customer sent, with its channel tag removed. */
+function lastUserText(messages: UIMessage[]): string {
+  const text = lastUserMessage(messages);
+  // Presence is the room noticing someone, not a request. The model greets.
+  if (/^\[PRESENCE\]/.test(text)) return '';
+  return text.replace(/^\[[A-Z]+\]\s*/, '');
 }
 
 function say(writer: UIMessageStreamWriter, text: string) {
@@ -301,7 +306,9 @@ export async function POST(req: Request) {
 
   // The deterministic path first. If this is a plain order, it is answered from
   // the database and the model is never called -- exact prices, no waiting.
-  const intent = await resolveIntent(lastUserText(messages));
+  const intent = await resolveIntent(lastUserText(messages), {
+    signed: /^\[SIGN\]/.test(lastUserMessage(messages)),
+  });
   if (intent.kind !== 'none') {
     console.log(`[agent] resolved locally: ${intent.kind} (${Math.round(performance.now() - started)}ms)`);
     return createUIMessageStreamResponse({

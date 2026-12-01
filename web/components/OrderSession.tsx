@@ -18,12 +18,13 @@ import { KitchenTicket, type Ticket } from "./KitchenTicket";
 import { LANGUAGES, type Lang } from "@/lib/translate/languages";
 import { useTranslations } from "@/lib/translate/useTranslations";
 import { useSignSocket, type SignEvent, type SignGuess } from "@/lib/sign/useSignSocket";
-import { choiceSuggestions, numberOf, routeSign } from "@/lib/sign/guessRouting";
+import { answerGuess, choiceSuggestions, numberOf, onlyNumbers, routeSign } from "@/lib/sign/guessRouting";
 import { glossesToText } from "@/lib/sign/glossWords";
 import { useGlossBuffer } from "@/lib/interaction/useGlossBuffer";
 import { useSpeech, useSpeechRecognition } from "@/lib/interaction/useSpeech";
 import {
   replyToSpeak,
+  latestReply,
   pendingChoice,
   latestConfirmedOrder,
   tagged,
@@ -257,8 +258,10 @@ export function OrderSession({
   // True once a stray sign was held back because a question was open.
   const heldDuringPromptRef = useRef(false);
   const resetGuessRef = useRef<() => void>(() => {});
+  const lastReplyRef = useRef("");
   useEffect(() => {
     signGuessRef.current = signGuess;
+    lastReplyRef.current = latestReply(turns);
   });
   const sign = useSignSocket(
     (event: SignEvent) => {
@@ -290,10 +293,21 @@ export function OrderSession({
     },
     tuning,
     (options: SignGuess[]) => {
+      const open = choiceRef.current;
+      const action = answerGuess(options, {
+        choiceCount: open ? open.options.length : null,
+        openGuess: signGuessRef.current,
+        expectsYesNo: /\bsign (yes|no)\b/i.test(lastReplyRef.current),
+      });
+      if (action?.kind === "pick-choice" && open) {
+        setChoiceHint(null);
+        resetGuessRef.current();
+        pickChoiceRef.current(open, open.options[action.index].name);
+        return;
+      }
       // One question at a time. While "which one?" is open, an unsure number
       // becomes a highlight on that question rather than a second numbered
       // prompt, and anything that is not a number is dropped.
-      const open = choiceRef.current;
       if (open) {
         const hint = choiceSuggestions(options, open.options.length);
         resetGuessRef.current();
@@ -309,7 +323,28 @@ export function OrderSession({
         setChoiceHint(hint.length > 0 ? hint : null);
         return;
       }
-      setSignGuess(options);
+      switch (action?.kind) {
+        case "pick-guess":
+          pickGuessRef.current(action.label);
+          return;
+        case "decline-guess":
+          dismissGuessRef.current();
+          return;
+        case "gloss":
+          // The YES or NO the terminal asked for, sent alone so leftover signs cannot join it.
+          clearGlossRef.current();
+          resetGuessRef.current();
+          send(tagged("sign", action.label));
+          return;
+        case "ask":
+          setSignGuess(action.options);
+          // Re-armed at once, so the next attempt can answer this prompt.
+          resetGuessRef.current();
+          return;
+        case "ignore":
+          resetGuessRef.current();
+          return;
+      }
     },
   );
   const { reset: resetSign, resetGuess } = sign;
@@ -376,6 +411,8 @@ export function OrderSession({
             return;
           }
         }
+        // A number with no numbered question open orders nothing; it was a late answer.
+        if (onlyNumbers(glosses)) return;
         send(tagged("sign", glossesToText(glosses)));
       },
       [send, pickChoice, resetSign],

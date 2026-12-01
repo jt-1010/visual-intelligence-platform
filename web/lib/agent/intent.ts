@@ -174,7 +174,17 @@ async function foodQueries(phrase: string): Promise<{ phrase: string; matches: M
   return null;
 }
 
-export async function resolveIntent(rawText: string): Promise<Intent> {
+/** The phrase without words that match nothing on the menu, e.g. a misread "lunch" in a signed phrase. */
+async function menuWordsOnly(phrase: string): Promise<string> {
+  const kept: string[] = [];
+  for (const word of phrase.split(/\s+/)) {
+    const matches = (await searchMenu(word, 1)).concat(await searchMenu(singular(word), 1));
+    if (matches.some((m) => m.score >= 40)) kept.push(word);
+  }
+  return kept.join(' ');
+}
+
+export async function resolveIntent(rawText: string, { signed = false } = {}): Promise<Intent> {
   const text = rawText.trim();
   if (!text) return { kind: 'none' };
 
@@ -262,7 +272,8 @@ export async function resolveIntent(rawText: string): Promise<Intent> {
     const phrase = raw.replace(/[.!?,;:]+$/, '').trim();
     if (!phrase) return { kind: 'none' };
 
-    const queries = await foodQueries(phrase);
+    const queries =
+      (await foodQueries(phrase)) ?? (signed ? await foodQueries(await menuWordsOnly(phrase)) : null);
     if (!queries) return { kind: 'none' };
 
     for (const { phrase, matches } of queries) {
