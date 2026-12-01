@@ -168,6 +168,7 @@ export function useSpeechRecognition(
   // Read by handlers that outlive the render they were created in.
   const enabledRef = useRef(enabled);
   const restartTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const deniedRef = useRef(false);
 
   // Written after render, never during it: a ref mutated mid-render can be
   // read by a concurrent render that then sees a stale callback.
@@ -206,13 +207,15 @@ export function useSpeechRecognition(
       if (e.error !== 'no-speech' && e.error !== 'aborted') {
         console.warn('[speech] recognition error:', e.error);
       }
+      // A blocked microphone stays blocked; retrying every 400 ms just spins.
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') deniedRef.current = true;
     };
     rec.onend = () => {
       setListening(false);
       // Chrome ends the session on its own after a stretch of silence. If
       // listening is still wanted, open it again -- but after a beat, so a
       // recogniser that is failing immediately cannot spin.
-      if (!enabledRef.current) return;
+      if (!enabledRef.current || deniedRef.current) return;
       if (restartTimer.current) clearTimeout(restartTimer.current);
       restartTimer.current = setTimeout(() => {
         if (!enabledRef.current) return;

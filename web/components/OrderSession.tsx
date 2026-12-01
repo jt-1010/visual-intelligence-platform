@@ -7,7 +7,7 @@ import { CameraStage } from './CameraStage';
 import { DetectionPanel } from './DetectionPanel';
 import { CaptionPanel } from './CaptionPanel';
 import { CartPanel, type Cart } from './CartPanel';
-import { MenuGrid, type MenuItem } from './MenuGrid';
+import type { MenuItem } from './MenuGrid';
 import { MenuDialog } from './MenuDialog';
 import { Composer } from './Composer';
 import { ChoicePrompt } from './ChoicePrompt';
@@ -262,10 +262,14 @@ export function OrderSession({
     (frame: CapturedFrame) => {
       setPresence(frame.presence);
       setHandsVisible(frame.handsVisible);
-      setShoulderWidth(frame.shoulderWidth);
-      setHeldMs(frame.heldMs);
-      setBodyDetected(frame.bodyDetected);
-      setRawDropouts(frame.rawDropouts);
+      // These change every frame and only the calibration panel shows them;
+      // setting them always re-rendered the whole page ~30 times a second.
+      if (tuning) {
+        setShoulderWidth(frame.shoulderWidth);
+        setHeldMs(frame.heldMs);
+        setBodyDetected(frame.bodyDetected);
+        setRawDropouts(frame.rawDropouts);
+      }
       // Keep signing uninterrupted while presence tracking recovers.
       if (
         frame.presence === "present" ||
@@ -273,7 +277,7 @@ export function OrderSession({
         frame.handsVisible > 0
       ) sign.send(frame.lm);
     },
-    [sign],
+    [sign, tuning],
   );
 
   const handleArrive = useCallback(() => {
@@ -394,12 +398,27 @@ export function OrderSession({
   return (
     <div className="flex h-[calc(100dvh-4.5rem)] min-h-0 gap-5">
       {/* ----------------------------------------------------------------
-          Left: the conversation, which is what you read. Right: the camera you
-          sign at, and the order it is building. The menu is a popup, so it
-          takes no room until someone wants to browse.
+          Left: the camera you sign at, with the conversation under it. Right:
+          the controls and the order. The menu is a popup, so it takes no room
+          until someone wants to browse.
          ---------------------------------------------------------------- */}
       <main className="flex min-w-0 flex-1 flex-col gap-4">
-        <div className="flex min-h-0 flex-1 flex-col">
+        {/* The camera is the main input, so it gets the top of the screen. */}
+        <section aria-label="Camera" className="relative min-h-0 flex-[3]">
+          <CameraStage
+            onFrame={handleFrame}
+            onArrive={handleArrive}
+            onDepart={handleDepart}
+            presence={presence}
+            thresholds={thresholds}
+            showPose={showOverlay}
+          />
+          <p className="absolute right-3 top-3 rounded-control bg-paper/90 px-3 py-1.5 text-[0.9375rem] font-bold text-ink-soft backdrop-blur-sm">
+            {handsVisible ? "I can see your hands" : "Raise your hands to sign"}
+          </p>
+        </section>
+
+        <div className="flex min-h-0 flex-[2] flex-col">
           <CaptionPanel
             turns={turns}
             glosses={glossBuffer.glosses}
@@ -467,42 +486,7 @@ export function OrderSession({
         )}
       </main>
 
-      {/* The order gets its own full-height column, between the chat and the
-          camera, so a long order stays readable without scrolling. */}
-      <div className="flex w-[20rem] shrink-0 flex-col xl:w-[24rem]">
-        <CartPanel
-          cart={cart}
-          confirmedOrder={confirmedOrder}
-          onNewOrder={startOver}
-          onConfirm={confirmOrder}
-          onClear={startOver}
-          busy={busy}
-          onSendToKitchen={sendToKitchen}
-          kitchenLanguage={
-            translateTo ? LANGUAGES[translateTo].native : "English"
-          }
-          sendingToKitchen={sendingToKitchen}
-        />
-      </div>
-
-      <aside className="flex w-[18rem] shrink-0 flex-col gap-4 xl:w-[22rem]">
-        <section aria-label="Camera" className="flex shrink-0 flex-col gap-2">
-          <div className="aspect-video w-full overflow-hidden rounded-panel border border-line-strong">
-            <CameraStage
-              onFrame={handleFrame}
-              onArrive={handleArrive}
-              onDepart={handleDepart}
-              presence={presence}
-              thresholds={thresholds}
-              showPose={showOverlay}
-            />
-          </div>
-
-          <p className="rounded-panel border border-line bg-card px-4 py-2 text-[0.9375rem] font-bold text-ink-soft">
-            {handsVisible ? "I can see your hands" : "Raise your hands to sign"}
-          </p>
-        </section>
-
+      <aside className="flex w-[22rem] shrink-0 flex-col gap-4 xl:w-[26rem]">
         {/* The two controls people reach for most, big enough to find at a glance. */}
         <div className="flex shrink-0 gap-3">
           <button
@@ -536,32 +520,19 @@ export function OrderSession({
 
         <LanguagePicker value={translateTo} onChange={setTranslateTo} />
 
-        {/* Fills the rest of the column so it is never empty: the menu, one
-            tap per item. The popup is still there for browsing big. */}
-        <section
-          aria-label="Quick add"
-          className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-panel border border-line bg-card"
-        >
-          <div className="flex shrink-0 items-baseline justify-between border-b border-line px-4 py-3">
-            <h2 className="text-[1.125rem] font-bold tracking-[-0.01em]">
-              Quick add
-            </h2>
-            <button
-              type="button"
-              onClick={() => setMenuOpen(true)}
-              className="rounded-control px-1 text-[0.9375rem] font-bold text-action underline-offset-4 hover:underline"
-            >
-              See all
-            </button>
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
-            <MenuGrid
-              categories={menu}
-              disabled={busy}
-              onPick={(item) => send(tagged("touch", `Add one ${item.name}.`))}
-            />
-          </div>
-        </section>
+        <CartPanel
+          cart={cart}
+          confirmedOrder={confirmedOrder}
+          onNewOrder={startOver}
+          onConfirm={confirmOrder}
+          onClear={startOver}
+          busy={busy}
+          onSendToKitchen={sendToKitchen}
+          kitchenLanguage={
+            translateTo ? LANGUAGES[translateTo].native : "English"
+          }
+          sendingToKitchen={sendingToKitchen}
+        />
       </aside>
 
       <MenuDialog

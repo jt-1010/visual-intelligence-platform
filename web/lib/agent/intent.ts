@@ -122,9 +122,9 @@ function splitQuantity(segment: string): { qty: number; phrase: string } {
   return { qty: 1, phrase: segment.trim() };
 }
 
-/** Singularise just enough for menu lookup: burgers -> burger. */
+/** Singularise just enough for menu lookup: burgers -> burger, macs -> mac. */
 function singular(phrase: string): string {
-  return phrase.replace(/\b(\w{4,})s\b/g, '$1');
+  return phrase.replace(/\b(\w{3,})s\b/g, '$1');
 }
 
 /** Prefer whole menu names; otherwise resolve consecutive food glosses. */
@@ -187,7 +187,7 @@ export async function resolveIntent(rawText: string): Promise<Intent> {
   */
   const segments = lower
     .split(/\band\b|,|\+/)
-    .map((s) => s.replace(/\b(i|we|want|would|like|please|get|have|can|could|the|some|money|sign|more)\b/g, ' '))
+    .map((s) => s.replace(/\b(i|we|want|would|like|please|get|have|can|could|the|some|money|sign|more|add)\b/g, ' '))
     .map((s) => s.replace(/\s+/g, ' ').trim())
     .filter(Boolean);
 
