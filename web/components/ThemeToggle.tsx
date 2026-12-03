@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { resolveTheme, THEME_STORAGE_KEY, toggleTheme, type Theme } from '@/lib/theme';
+import { usePageText } from '@/lib/translate/LangContext';
 
 export function ThemeToggle() {
   const [theme, setTheme] = useState<Theme>('light');
+  const t = usePageText();
 
   useEffect(() => {
     let savedTheme: Theme = 'light';
@@ -30,8 +32,8 @@ export function ThemeToggle() {
     }
   }
 
-  const label = theme === 'light' ? 'Light' : 'Dark';
-  const description = `${label} mode. Switch to ${toggleTheme(theme)} mode`;
+  const label = t.themeLabel(theme);
+  const description = t.themeSwitch(theme);
 
   return (
     <button

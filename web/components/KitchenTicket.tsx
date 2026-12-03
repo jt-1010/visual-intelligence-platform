@@ -1,6 +1,7 @@
 'use client';
 
 import { LANGUAGES, type Lang } from '@/lib/translate/languages';
+import { usePageText } from '@/lib/translate/LangContext';
 
 export type Ticket = {
   lines: { qty: number; name: string; english: string }[];
@@ -17,6 +18,7 @@ type Props = {
 export function KitchenTicket({ ticket, onReplay, onClose }: Props) {
   const speech = ticket.lang ? LANGUAGES[ticket.lang].speech : 'en-US';
   const heading = ticket.lang ? LANGUAGES[ticket.lang].native : 'English';
+  const t = usePageText();
 
   return (
     <section
@@ -25,7 +27,7 @@ export function KitchenTicket({ ticket, onReplay, onClose }: Props) {
     >
       <div className="flex items-baseline justify-between gap-4">
         <h2 className="text-[1.25rem] font-bold tracking-[-0.01em] text-ink">
-          Sent to kitchen · {heading}
+          {t.sentToKitchen} · {heading}
         </h2>
         <div className="flex gap-2">
           <button
@@ -33,14 +35,14 @@ export function KitchenTicket({ ticket, onReplay, onClose }: Props) {
             onClick={onReplay}
             className="rounded-control border border-line-strong bg-card px-3 py-1.5 text-[0.9375rem] font-bold text-ink hover:border-ink-soft"
           >
-            <span aria-hidden="true">🔊</span> Read again
+            <span aria-hidden="true">🔊</span> {t.readAgain}
           </button>
           <button
             type="button"
             onClick={onClose}
             className="rounded-control px-3 py-1.5 text-[0.9375rem] text-ink-soft hover:text-ink"
           >
-            Close
+            {t.close}
           </button>
         </div>
       </div>

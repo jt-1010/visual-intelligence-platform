@@ -17,6 +17,7 @@ import { LanguagePicker } from "./LanguagePicker";
 import { KitchenTicket, type Ticket } from "./KitchenTicket";
 import { LANGUAGES, type Lang } from "@/lib/translate/languages";
 import { useTranslations } from "@/lib/translate/useTranslations";
+import { useLang, usePageText } from "@/lib/translate/LangContext";
 import { useSignSocket, type SignEvent, type SignGuess } from "@/lib/sign/useSignSocket";
 import { answerGuess, choiceSuggestions, numberOf, onlyNumbers, routeSign } from "@/lib/sign/guessRouting";
 import { glossesToText } from "@/lib/sign/glossWords";
@@ -95,7 +96,9 @@ export function OrderSession({
     The toggle stays for the room this stands in, not for the customer.
   */
   const [muted, setMuted] = useState(false);
-  const [translateTo, setTranslateTo] = useState<Lang | null>(null);
+  // Held by the page, so the header switches language along with everything here.
+  const { lang: translateTo, setLang: setTranslateTo } = useLang();
+  const t = usePageText();
   const [ticket, setTicket] = useState<Ticket | null>(null);
   const [sentToKitchen, setSentToKitchen] = useState<number | null>(null);
   const [kitchenError, setKitchenError] = useState<string | null>(null);
@@ -643,7 +646,7 @@ export function OrderSession({
             showPose={showOverlay}
           />
           <p className="absolute right-3 top-3 rounded-control bg-paper/90 px-3 py-1.5 text-[0.9375rem] font-bold text-ink-soft backdrop-blur-sm">
-            {handsVisible ? "I can see your hands" : "Raise your hands to sign"}
+            {handsVisible ? t.handsVisible : t.raiseHands}
           </p>
         </section>
 
@@ -659,13 +662,19 @@ export function OrderSession({
         </div>
 
         {signGuess && (
-          <SignGuessPrompt options={signGuess} onPick={pickGuess} onDismiss={dismissGuess} />
+          <SignGuessPrompt
+            options={signGuess}
+            onPick={pickGuess}
+            onDismiss={dismissGuess}
+            lang={translateTo}
+          />
         )}
 
         {choice && (
           <ChoicePrompt
             choice={choice}
             suggested={choiceHint ?? undefined}
+            lang={translateTo}
             disabled={busy}
             onPick={(name) => pickChoice(choice, name)}
             onNone={() => pickChoice(choice, null)}
@@ -685,7 +694,7 @@ export function OrderSession({
             role="alert"
             className="shrink-0 rounded-panel border border-danger bg-danger-soft px-6 py-4 text-[1rem] text-danger"
           >
-            Kitchen: {kitchenError}
+            {t.kitchen}: {kitchenError}
           </p>
         )}
 
@@ -737,7 +746,7 @@ export function OrderSession({
             onClick={() => setMenuOpen(true)}
             className="flex min-h-16 flex-1 items-center justify-center gap-3 rounded-panel bg-action text-[1.375rem] font-bold text-on-action transition hover:bg-action-hover"
           >
-            Open menu
+            {t.openMenu}
           </button>
           <button
             type="button"
@@ -746,7 +755,7 @@ export function OrderSession({
               speech.cancel();
             }}
             aria-pressed={muted}
-            aria-label={muted ? "Unmute" : "Mute"}
+            aria-label={muted ? t.unmute : t.mute}
             className={[
               "flex min-h-16 w-24 shrink-0 flex-col items-center justify-center rounded-panel border-2 text-[0.9375rem] font-bold transition",
               muted
@@ -757,7 +766,7 @@ export function OrderSession({
             <span aria-hidden="true" className="text-[1.5rem] leading-none">
               {muted ? "🔇" : "🔊"}
             </span>
-            <span className="mt-1">{muted ? "Unmute" : "Mute"}</span>
+            <span className="mt-1">{muted ? t.unmute : t.mute}</span>
           </button>
         </div>
 
@@ -771,6 +780,7 @@ export function OrderSession({
           onClear={startOver}
           busy={busy}
           kitchenSent={confirmedNumber !== undefined && sentToKitchen === confirmedNumber}
+          lang={translateTo}
         />
       </aside>
 

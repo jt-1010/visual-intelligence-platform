@@ -2,10 +2,10 @@ import { LANGUAGES, type Lang } from './languages';
 
 export type TicketLine = { qty: number; name: string };
 
-export function namesInstructions(lang: Lang): string {
+export function namesInstructions(lang: Lang, purpose = 'a kitchen ticket'): string {
   const { name } = LANGUAGES[lang];
   return [
-    `Translate restaurant menu item names into ${name} for a kitchen ticket.`,
+    `Translate restaurant menu item names into ${name} for ${purpose}.`,
     'Reply with a JSON array of strings only: one translation per input name, same order, same length.',
     'Keep brand names and sizes; never add or drop items.',
   ].join('\n');

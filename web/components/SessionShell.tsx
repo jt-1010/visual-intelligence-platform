@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import { OrderSession } from './OrderSession';
+import { useLang } from '@/lib/translate/LangContext';
 
 /**
  * Owns the session lifetime.
@@ -22,7 +23,12 @@ export function SessionShell({
   const [generation, setGeneration] = useState(0);
   const sessionId = `${baseSessionId}-${generation}`;
 
-  const startNewSession = useCallback(() => setGeneration((g) => g + 1), []);
+  const { setLang } = useLang();
+  // The next customer starts in English, as before the language moved up to the page.
+  const startNewSession = useCallback(() => {
+    setGeneration((g) => g + 1);
+    setLang(null);
+  }, [setLang]);
 
   return (
     <OrderSession
