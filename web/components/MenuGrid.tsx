@@ -1,6 +1,7 @@
 'use client';
 
 import { formatMoney } from '@/lib/money';
+import { useLang, usePageText } from '@/lib/translate/LangContext';
 
 export type MenuItem = {
   id: number;
@@ -17,19 +18,10 @@ type Props = {
   categories: Record<string, MenuItem[]>;
   onPick: (item: MenuItem) => void;
   disabled?: boolean;
+  /** Item names in the picked language, by English name. A tap still sends the English. */
+  translated?: Record<string, string>;
 };
 
-const CATEGORY_LABEL: Record<string, string> = {
-  burgers: 'Burgers',
-  chicken: 'Chicken',
-  sides: 'Sides',
-  drinks: 'Drinks',
-  desserts: 'Desserts',
-  salads: 'Salads',
-  breakfast: 'Breakfast',
-  combos: 'Meals',
-  other: 'More',
-};
 
 /**
  * Touch ordering, routed through the same agent as signing and speech.
@@ -39,7 +31,9 @@ const CATEGORY_LABEL: Record<string, string> = {
  * covers everything however it was ordered, and someone can start by tapping
  * and finish by signing without the terminal losing the thread.
  */
-export function MenuGrid({ categories, onPick, disabled }: Props) {
+export function MenuGrid({ categories, onPick, disabled, translated = {} }: Props) {
+  const t = usePageText();
+  const { lang } = useLang();
   const names = Object.keys(categories);
   if (names.length === 0) return null;
 
@@ -48,7 +42,7 @@ export function MenuGrid({ categories, onPick, disabled }: Props) {
       {names.map((category) => (
         <section key={category}>
           <h3 className="mb-3 text-[1.125rem] font-bold tracking-[-0.01em]">
-            {CATEGORY_LABEL[category] ?? category}
+            {t.categories[category] ?? category}
           </h3>
           {/*
             One item per row, not a grid.
@@ -82,12 +76,20 @@ export function MenuGrid({ categories, onPick, disabled }: Props) {
                     />
                   )}
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[1.0625rem] font-bold leading-snug">
-                      {item.name}
+                    <span
+                      lang={translated[item.name] ? (lang ?? undefined) : undefined}
+                      className="block text-[1.0625rem] font-bold leading-snug"
+                    >
+                      {translated[item.name] ?? item.name}
                     </span>
+                    {translated[item.name] && (
+                      <span lang="en" className="block text-[0.875rem] text-ink-soft">
+                        {item.name}
+                      </span>
+                    )}
                     {item.calories !== null && (
                       <span className="tnum mt-0.5 block text-[0.9375rem] text-ink-soft">
-                        {item.calories} cal
+                        {t.calories(item.calories)}
                       </span>
                     )}
                   </span>

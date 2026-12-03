@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { usePageText } from '@/lib/translate/LangContext';
 
 type Props = {
   onSend: (text: string) => void;
@@ -19,6 +20,7 @@ type Props = {
  */
 export function Composer({ onSend, listening, speechSupported, disabled }: Props) {
   const [text, setText] = useState('');
+  const t = usePageText();
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   // Focused on mount so a keyboard-only customer can start typing immediately
@@ -43,7 +45,7 @@ export function Composer({ onSend, listening, speechSupported, disabled }: Props
       className="flex items-end gap-3 rounded-panel border border-line bg-card p-3"
     >
       <label htmlFor="composer" className="sr-only">
-        Type your order
+        {t.typeYourOrder}
       </label>
       <textarea
         id="composer"
@@ -58,7 +60,7 @@ export function Composer({ onSend, listening, speechSupported, disabled }: Props
             submit();
           }
         }}
-        placeholder="Type what you'd like…"
+        placeholder={t.typePlaceholder}
         // Not disabled while a reply comes in: that dropped what was being typed. Only sending waits.
         className="max-h-32 min-h-14 flex-1 resize-none rounded-control bg-transparent px-4 py-3.5 text-[1.125rem] leading-snug text-ink placeholder:text-ink-faint focus:outline-none disabled:opacity-50"
       />
@@ -87,7 +89,7 @@ export function Composer({ onSend, listening, speechSupported, disabled }: Props
               listening ? 'bg-action' : 'bg-line-strong',
             ].join(' ')}
           />
-          {listening ? 'Listening' : 'Mic off'}
+          {listening ? t.listening : t.micOff}
         </p>
       )}
 
@@ -96,7 +98,7 @@ export function Composer({ onSend, listening, speechSupported, disabled }: Props
         disabled={disabled || text.trim().length === 0}
         className="min-h-14 shrink-0 rounded-control bg-action px-7 text-[1.0625rem] font-bold text-on-action transition hover:bg-action-hover disabled:cursor-not-allowed disabled:bg-line-strong disabled:text-ink-faint"
       >
-        Send
+        {t.send}
       </button>
     </form>
   );

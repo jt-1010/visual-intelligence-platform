@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { MenuGrid, type MenuItem } from './MenuGrid';
+import { useLang, usePageText } from '@/lib/translate/LangContext';
+import { useNameTranslations } from '@/lib/translate/useNameTranslations';
 
 type Props = {
   open: boolean;
@@ -24,6 +26,13 @@ type Props = {
 export function MenuDialog({ open, onClose, categories, onPick, disabled }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const [fullscreen, setFullscreen] = useState(false);
+  const t = usePageText();
+  const { lang } = useLang();
+  // Only translated once someone opens the menu; after that each name is kept.
+  const translated = useNameTranslations(
+    open ? Object.values(categories).flatMap((items) => items.map((i) => i.name)) : [],
+    lang,
+  );
 
   useEffect(() => {
     const dialog = ref.current;
@@ -36,7 +45,7 @@ export function MenuDialog({ open, onClose, categories, onPick, disabled }: Prop
     <dialog
       ref={ref}
       onClose={onClose}
-      aria-label="Menu"
+      aria-label={t.menu}
       className={[
         'm-auto flex-col overflow-hidden border-2 border-line-strong bg-card p-0 text-ink open:flex',
         'backdrop:bg-sunk',
@@ -46,7 +55,7 @@ export function MenuDialog({ open, onClose, categories, onPick, disabled }: Prop
       ].join(' ')}
     >
       <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-6 py-4">
-        <h2 className="text-[1.375rem] font-bold tracking-[-0.01em]">Menu</h2>
+        <h2 className="text-[1.375rem] font-bold tracking-[-0.01em]">{t.menu}</h2>
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -54,14 +63,14 @@ export function MenuDialog({ open, onClose, categories, onPick, disabled }: Prop
             aria-pressed={fullscreen}
             className="min-h-11 rounded-control border border-line-strong bg-card px-4 text-[1rem] font-bold text-ink transition hover:bg-sunk"
           >
-            {fullscreen ? 'Exit full screen' : 'Full screen'}
+            {fullscreen ? t.exitFullScreen : t.fullScreen}
           </button>
           <button
             type="button"
             onClick={onClose}
             className="min-h-11 rounded-control border border-line-strong bg-card px-4 text-[1rem] font-bold text-ink transition hover:bg-sunk"
           >
-            Close
+            {t.close}
           </button>
         </div>
       </div>
@@ -70,6 +79,7 @@ export function MenuDialog({ open, onClose, categories, onPick, disabled }: Prop
         <MenuGrid
           categories={categories}
           disabled={disabled}
+          translated={translated}
           onPick={(item) => {
             onPick(item);
             onClose();

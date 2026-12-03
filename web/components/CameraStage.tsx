@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { usePageText } from '@/lib/translate/LangContext';
 import { LandmarkEngine, type CapturedFrame } from '@/lib/mediapipe/landmarks';
 import type { PresenceState, PresenceThresholds } from '@/lib/mediapipe/presence';
 
@@ -26,12 +27,6 @@ type Props = {
   pose model is gating on shoulder width -- only whether the terminal can see
   them well enough to start.
 */
-const PRESENCE_LABEL: Record<PresenceState, string> = {
-  absent: 'Step closer to begin',
-  arriving: 'Almost there…',
-  present: 'I can see you',
-  leaving: 'Still there?',
-};
 
 const PRESENCE_TONE: Record<PresenceState, string> = {
   absent: 'text-ink-faint',
@@ -77,7 +72,11 @@ export function CameraStage({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<LandmarkEngine | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'denied' | 'error'>('loading');
-  const [message, setMessage] = useState('Loading recognition models');
+  const t = usePageText();
+  // Kept as a key, not a sentence, so switching language rewrites it in place.
+  const [message, setMessage] = useState<
+    { key: 'loadingModels' | 'requestingCamera' | 'cameraBlocked' } | { failed: string }
+  >({ key: 'loadingModels' });
 
   // Callbacks change every render; hold them in refs so the camera is not torn
   // down and re-acquired on each one (which makes the webcam LED strobe).
@@ -103,7 +102,7 @@ export function CameraStage({
         await engine.init();
         if (cancelled) return;
 
-        setMessage('Requesting camera');
+        setMessage({ key: 'requestingCamera' });
         stream = await navigator.mediaDevices.getUserMedia({
           video: { width: 1280, height: 720, facingMode: 'user' },
           audio: false,
@@ -131,8 +130,8 @@ export function CameraStage({
         setStatus(denied ? 'denied' : 'error');
         setMessage(
           denied
-            ? 'Camera access was blocked. Sign language input needs the camera.'
-            : `Could not start the camera: ${err instanceof Error ? err.message : String(err)}`,
+            ? { key: 'cameraBlocked' }
+            : { failed: err instanceof Error ? err.message : String(err) },
         );
       }
     })();
@@ -285,7 +284,9 @@ export function CameraStage({
 
       {status !== 'ready' && (
         <div className="absolute inset-0 flex items-center justify-center bg-sunk px-8 text-center">
-          <p className="max-w-[30ch] text-[1.0625rem] leading-relaxed text-ink-soft">{message}</p>
+          <p className="max-w-[30ch] text-[1.0625rem] leading-relaxed text-ink-soft">
+            {'key' in message ? t[message.key] : t.cameraFailed(message.failed)}
+          </p>
         </div>
       )}
 
@@ -308,7 +309,7 @@ export function CameraStage({
                 : 'bg-attention',
           ].join(' ')}
         />
-        {PRESENCE_LABEL[presence]}
+        {t.presence[presence]}
       </p>
     </div>
   );
