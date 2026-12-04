@@ -10,7 +10,7 @@ to find those boundaries:
   motion gate   Hands resting in the lap still produce landmarks, and a
                 classifier handed still hands will confidently return
                 whichever sign happens to look most like stillness. We only
-                classify when the wrists are actually moving.
+                classify when a tracked wrist or handshape is moving.
 
   sliding window  We re-classify every `stride` frames rather than waiting for
                 a clip to end, so the first prediction lands mid-sign instead
@@ -19,28 +19,33 @@ to find those boundaries:
   debounce      One sign spans many overlapping windows, so a naive loop emits
                 the same sign five times in a row. Debouncing is the
                 difference between "MORE" and "MORE MORE MORE MORE".
-                The latch on the last sign is released by what the hands do
-                (resting, or clearly leaving that sign), never by a timer:
-                signs like EAT and MORE repeat a motion for as long as they
-                are held, and a timer turned one EAT into "eat eat eat".
 """
 
 from __future__ import annotations
 
 from collections import deque
+import math
 
 import numpy as np
 
-from .features import normalize_frame, resample, spec
+from .features import frame_array, normalize_frame, resample, shoulders_visible, spec
 
 
 class SignSegmenter:
     def __init__(self) -> None:
         s = spec()["segmentation"]
         self.window_frames: int = s["window_frames"]
+        self.min_window_frames: int = s.get("min_window_frames", self.window_frames)
+        self.short_window_labels: set[str] = set(s.get("short_window_labels", []))
         self.stride: int = s["stride_frames"]
+        self.short_stride: int | None = s.get('short_stride_frames')
         self.motion_threshold: float = s["motion_gate_threshold"]
         self.confidence_threshold: float = s["confidence_threshold"]
+        self.margin_threshold: float = s.get("margin_threshold", 0.0)
+        self.noise_windows: int = s.get("noise_tolerance_windows", 1)
+        self.max_frame_gap_ms: float = s.get("max_frame_gap_ms", 250)
+        self.hand_dropout_tolerance: int = s.get("hand_dropout_tolerance_frames", 2)
+        self.debounce_frames: int = s["debounce_frames"]
         # How many consecutive quiet windows count as a real phrase boundary.
         #
         # Kept small on purpose. `_wrist_motion` is already a mean over the
@@ -50,6 +55,8 @@ class SignSegmenter:
         # per step, which pushes back how soon a repeated sign can be signed.
         # Read with a default so an older feature_spec.json still loads.
         self.rest_windows: int = s.get("rest_windows_for_boundary", 2)
+        self.boundary_required_transitions = {label: set(values)
+            for label, values in s.get('boundary_required_transitions', {}).items()}
 
         # How many windows in a row must agree before a sign is believed.
         #
@@ -66,36 +73,54 @@ class SignSegmenter:
         # emitting words the person never signed.
         self.stability_windows: int = s.get("stability_windows", 3)
 
-        # How many stray windows a run may absorb without starting over.
-        #
-        # Live landmarks are noisy, and one window that dips under the
-        # threshold or names a neighbouring sign used to reset the run to zero.
-        # Needing N clean windows in a row then dropped most real signs (see
-        # docs/issues/issue-confidence-threshold.md). A stray window now neither
-        # counts toward the run nor ends it; two in a row still do.
-        self.miss_tolerance: int = s.get("miss_tolerance", 1)
-
-        # Unsure windows before a held sign counts as left (~1.6s); at ~0.4s live dips turned one EAT into "eat eat".
-        self.release_windows: int = s.get("release_windows", 12)
-        # Handless frames that count as lowered hands: the pause on cameras whose wrist jitter never closes the motion gate.
-        self.handless_release_frames: int = s.get("handless_release_frames", 8)
-
         self.target_frames: int = spec()["frames"]
         self.pose_names: list[str] = spec()["pose_index_names"]
         self.n_hand: int = spec()["hands"]["count"] * spec()["hands"]["points_per_hand"]
         self.dims: int = spec()["dims"]
 
         self.buffer: deque[np.ndarray] = deque(maxlen=self.window_frames)
+        self.hand_presence: deque[np.ndarray] = deque(maxlen=self.window_frames)
         self.frames_seen = 0
+        self.frames_since_window = 0
+        self.full_window_seen = False
+        self.frames_since_emit = 10**9
         self.last_label: str | None = None
         self.quiet_windows = 0
+        self.quiet_frames = 0
         self.candidate: str | None = None
         self.candidate_windows = 0
-        self.misses = 0
-        # Consecutive windows that were NOT a confident reading of last_label.
-        self.off_windows = 0
-        self.saw_hands = False
-        self.handless_frames = 0
+        self.evidence: deque[str | None] = deque()
+        self.last_timestamp_ms: float | None = None
+        self.missing_hand_frames = 0
+        self.stage = "no-hands"
+        self.motion = 0.0
+        self.frame_interval_ms: float | None = None
+        self.timestamps: deque[float] = deque(maxlen=self.window_frames)
+
+    def interrupt(self) -> None:
+        """Discard noncontiguous evidence without re-emitting a held sign."""
+        self.buffer.clear()
+        self.hand_presence.clear()
+        self.evidence.clear()
+        self.candidate = None
+        self.candidate_windows = 0
+        self.quiet_windows = 0
+        self.quiet_frames = 0
+        self.timestamps.clear()
+        self.motion = 0.0
+        self.frames_since_window = 0
+        self.full_window_seen = False
+
+    def feedback(self) -> dict:
+        duration = self.timestamps[-1] - self.timestamps[0] if len(self.timestamps) > 1 else 0
+        return {
+            "type": "feedback", "stage": self.stage,
+            "bufferedFrames": len(self.buffer), "windowFrames": self.window_frames,
+            "motion": round(self.motion, 4), "agreeingWindows": self.candidate_windows,
+            "requiredWindows": self.stability_windows,
+            "frameIntervalMs": self.frame_interval_ms,
+            "captureFps": round((len(self.timestamps) - 1) * 1000 / duration, 1) if duration else None,
+        }
 
     def _wrist_motion(self) -> float:
         """Mean frame-to-frame wrist displacement, in shoulder-width units.
@@ -115,32 +140,89 @@ class SignSegmenter:
         deltas = np.linalg.norm(np.diff(pts, axis=0), axis=-1)
         return float(deltas.mean())
 
-    def push(self, raw_frame: list[float]) -> dict | None:
+    def _hand_motion(self) -> float:
+        """Track either hand independently, including articulation about its wrist."""
+        hands = np.stack(self.buffer)[:, :self.n_hand * self.dims].reshape(-1, 2, 21, self.dims)[..., :2]
+        visible = np.stack(self.hand_presence)
+        valid_pairs = visible[1:] & visible[:-1]
+        wrists = hands[:, :, 0]
+        wrist_delta = np.linalg.norm(np.diff(wrists, axis=0), axis=-1)
+        shape = hands[:, :, 1:] - wrists[:, :, None]
+        shape_delta = np.linalg.norm(np.diff(shape, axis=0), axis=-1).mean(axis=-1)
+        motion = 0.0
+        for hand in range(2):
+            mask = valid_pairs[:, hand]
+            if mask.any():
+                motion = max(motion, float(wrist_delta[mask, hand].mean()), float(shape_delta[mask, hand].mean()))
+        return motion
+
+    def push(self, raw_frame: list[float], timestamp_ms: float | None = None) -> dict | None:
         """Feed one frame. Returns a sign event, or None."""
-        raw = np.asarray(raw_frame, dtype=np.float32)
+        try:
+            raw = frame_array(raw_frame)
+        except ValueError:
+            self.interrupt()
+            raise
+        if timestamp_ms is not None:
+            if not math.isfinite(timestamp_ms) or timestamp_ms < 0:
+                self.interrupt()
+                raise ValueError("timestampMs must be finite and nonnegative")
+            if self.last_timestamp_ms is not None:
+                if timestamp_ms <= self.last_timestamp_ms:
+                    return None
+                self.frame_interval_ms = round(timestamp_ms - self.last_timestamp_ms, 1)
+                if timestamp_ms - self.last_timestamp_ms > self.max_frame_gap_ms:
+                    self.interrupt()
+            self.last_timestamp_ms = timestamp_ms
+        if not shoulders_visible(raw):
+            self.interrupt()
+            self.stage = "no-body"
+            return None
+        if not np.any(raw[:self.n_hand * self.dims]):
+            self.missing_hand_frames += 1
+            if self.buffer and self.missing_hand_frames <= self.hand_dropout_tolerance:
+                # A short tracker occlusion is a held frame, as in training augmentation.
+                # Never infer from the missing frame itself or bridge a longer absence.
+                self.buffer.append(self.buffer[-1])
+                self.hand_presence.append(self.hand_presence[-1])
+                if timestamp_ms is not None:
+                    self.timestamps.append(timestamp_ms)
+                self.frames_seen += 1
+                self.frames_since_window += 1
+                self.frames_since_emit += 1
+                self.stage = "no-hands"
+                return None
+            self.interrupt()
+            self.stage = "no-hands"
+            if self.missing_hand_frames >= self.rest_windows * self.stride:
+                self.last_label = None
+            return None
+        self.missing_hand_frames = 0
         vec = normalize_frame(raw)
         self.buffer.append(vec)
+        self.hand_presence.append(np.any(raw[:self.n_hand * self.dims].reshape(2, -1), axis=1))
+        if timestamp_ms is not None:
+            self.timestamps.append(timestamp_ms)
         self.frames_seen += 1
+        self.frames_since_window += 1
+        self.frames_since_emit += 1
 
-        # Undetected hand points are exactly zero.
-        if np.any(raw[: self.n_hand * self.dims] != 0):
-            self.saw_hands = True
-            self.handless_frames = 0
-        else:
-            self.handless_frames += 1
-            if self.saw_hands and self.handless_frames >= self.handless_release_frames:
-                self.last_label = None
-                self.off_windows = 0
-                self._clear_candidate()
-                self.saw_hands = False
-
-        if len(self.buffer) < self.window_frames:
+        if len(self.buffer) < self.min_window_frames:
+            self.stage = "collecting"
             return None
-        if self.frames_seen % self.stride != 0:
+        stride = (self.short_stride or self.stride) if len(self.buffer) < self.window_frames else self.stride
+        first_full_window = len(self.buffer) == self.window_frames and not self.full_window_seen
+        if self.frames_since_window < stride and not first_full_window:
             return None
+        elapsed_frames = min(self.frames_since_window, self.stride)
+        self.frames_since_window = 0
+        if len(self.buffer) == self.window_frames:
+            self.full_window_seen = True
 
-        motion = self._wrist_motion()
+        motion = max(self._wrist_motion(), self._hand_motion())
+        self.motion = motion
         if motion < self.motion_threshold:
+            self.stage = "idle"
             # Hands are at rest -- but only SUSTAINED rest is a phrase boundary.
             #
             # Most signs have a hold partway through where the wrists barely
@@ -150,79 +232,71 @@ class SignSegmenter:
             # "want want want want want" and the phrase never settled long
             # enough to be sent. Requiring several consecutive quiet windows
             # distinguishes a hold inside a sign from a pause between signs.
-            self._clear_candidate()
+            self.candidate = None
+            self.candidate_windows = 0
+            self.evidence.clear()
             self.quiet_windows += 1
-            if self.quiet_windows >= self.rest_windows:
+            self.quiet_frames += elapsed_frames
+            if self.quiet_frames >= self.rest_windows * self.stride:
                 self.last_label = None
             return None
 
         self.quiet_windows = 0
+        self.quiet_frames = 0
+        self.stage = "stabilizing"
         window = resample(np.stack(self.buffer), self.target_frames)
-        return {"window": window, "motion": motion}
+        return {"window": window, "motion": motion, "frames": len(self.buffer)}
 
-    def accept(self, label: str, confidence: float) -> bool:
+    def accept(self, label: str, confidence: float, margin: float | None = None,
+               *, window_frames: int | None = None) -> bool:
         """Decide whether a prediction should actually be emitted.
 
-        Require stable, confident predictions, and emit each held sign once.
-        The same sign may be emitted again only after a rest or lowered hands
-        (see `push`), or after `release_windows` windows that were not that
-        sign -- the hands visibly left it. Never on a timer: a sign whose
-        movement repeats, like EAT, keeps reading as itself while held.
+        Require three agreeing windows with at most one intervening miss.
+        Only rest or a stable different sign releases a held label.
         """
-        confident = confidence >= self.confidence_threshold
-
-        if self.last_label is not None:
-            if confident and label == self.last_label:
-                self.off_windows = 0
-            else:
-                self.off_windows += 1
-                if self.off_windows >= self.release_windows:
-                    self.last_label = None
-                    self.off_windows = 0
-
-        if confident and label == self.candidate:
-            self.candidate_windows += 1
-            self.misses = 0
-        elif self.candidate is not None and self.misses < self.miss_tolerance:
-            # One stray window inside a run: neither counts nor breaks it.
-            self.misses += 1
+        enough_context = window_frames is None or (
+            isinstance(window_frames, int) and not isinstance(window_frames, bool)
+            and window_frames >= self.min_window_frames
+            and (window_frames >= self.window_frames or (isinstance(label, str) and label in self.short_window_labels)))
+        valid = (isinstance(label, str) and bool(label.strip()) and enough_context
+                 and math.isfinite(confidence) and 0 <= confidence <= 1
+                 and confidence >= self.confidence_threshold
+                 and margin is not None and math.isfinite(margin)
+                 and 0 <= margin <= confidence and margin >= self.margin_threshold)
+        # Real ELEVEN clips can end in a stable ONE reading inside the same sign.
+        if valid and label in self.boundary_required_transitions.get(self.last_label, ()):
+            self.evidence.clear()
+            self.stage = 'held'
             return False
-        elif confident:
-            self.candidate = label
-            self.candidate_windows = 1
-            self.misses = 0
-        else:
-            # An unsure reading breaks the run rather than extending it.
-            self._clear_candidate()
+        self.evidence.append(label if valid else None)
+        while len(self.evidence) > self.stability_windows + self.noise_windows:
+            self.evidence.popleft()
+        if not valid:
+            self.stage = "uncertain" if enough_context else "collecting"
             return False
-
+        self.candidate = label
+        self.candidate_windows = sum(value == label for value in self.evidence)
         if self.candidate_windows < self.stability_windows:
             return False
 
         if label == self.last_label:
+            self.stage = "held"
             return False
 
         self.last_label = label
-        self.off_windows = 0
+        self.frames_since_emit = 0
+        self.stage = "recognized"
         return True
 
-    def hold(self, label: str) -> None:
-        """Treat `label` as just emitted: the person picked it from "did you sign"."""
-        self.last_label = label
-        self.off_windows = 0
-        self._clear_candidate()
-
-    def _clear_candidate(self) -> None:
-        self.candidate = None
-        self.candidate_windows = 0
-        self.misses = 0
-
     def reset(self) -> None:
-        self.buffer.clear()
+        self.interrupt()
         self.frames_seen = 0
+        self.frames_since_emit = 10**9
         self.last_label = None
         self.quiet_windows = 0
-        self.off_windows = 0
-        self.saw_hands = False
-        self.handless_frames = 0
-        self._clear_candidate()
+        self.candidate = None
+        self.candidate_windows = 0
+        self.last_timestamp_ms = None
+        self.missing_hand_frames = 0
+        self.stage = "no-hands"
+        self.frame_interval_ms = None

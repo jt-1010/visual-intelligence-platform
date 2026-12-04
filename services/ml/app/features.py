@@ -27,6 +27,28 @@ def feature_length() -> int:
     return int(spec()["feature_length"])
 
 
+def frame_array(raw_frame) -> np.ndarray:
+    """Validate the wire format before numeric coercion can hide bad values."""
+    if not isinstance(raw_frame, (list, np.ndarray)) or len(raw_frame) != feature_length():
+        raise ValueError(f"expected {feature_length()} finite numbers")
+    if any(isinstance(v, (bool, str)) or not isinstance(v, (int, float, np.number)) for v in raw_frame):
+        raise ValueError("landmarks must be numbers, not strings or booleans")
+    with np.errstate(over="ignore", invalid="ignore"):
+        vec = np.asarray(raw_frame, dtype=np.float32)
+    if vec.shape != (feature_length(),) or not np.isfinite(vec).all():
+        raise ValueError(f"expected {feature_length()} finite numbers")
+    return vec
+
+
+def shoulders_visible(vec: np.ndarray) -> bool:
+    s = spec()
+    offset = s["hands"]["count"] * s["hands"]["points_per_hand"]
+    pose = vec.reshape(-1, s["dims"])[offset:]
+    left = pose[s["pose_index_names"].index("left_shoulder")]
+    right = pose[s["pose_index_names"].index("right_shoulder")]
+    return bool(np.any(left) and np.any(right) and np.linalg.norm(left[:2] - right[:2]) >= 1e-3)
+
+
 def normalize_frame(vec: np.ndarray) -> np.ndarray:
     """Centre on the shoulder midpoint, scale by shoulder width.
 
@@ -34,6 +56,7 @@ def normalize_frame(vec: np.ndarray) -> np.ndarray:
     leaving the shape of the sign. Without this the model spends its capacity
     memorising camera placement.
     """
+    vec = frame_array(vec)
     s = spec()
     n_hand = s["hands"]["count"] * s["hands"]["points_per_hand"]
     dims = s["dims"]
@@ -64,69 +87,14 @@ def resample(window: np.ndarray, target_frames: int) -> np.ndarray:
     frame count makes duration a non-feature, which is what we want -- the same
     sign made slowly is still that sign.
     """
+    if (not isinstance(target_frames, int) or isinstance(target_frames, bool)
+            or target_frames < 1 or window.ndim != 2 or min(window.shape) < 1
+            or not np.isfinite(window).all()):
+        raise ValueError("resample requires a finite nonempty (time, features) array and positive target")
     t = window.shape[0]
     if t == target_frames:
         return window
     src = np.linspace(0.0, 1.0, t)
     dst = np.linspace(0.0, 1.0, target_frames)
-    return np.stack([np.interp(dst, src, window[:, c]) for c in range(window.shape[1])], axis=1)
-
-
-def mirror_frame(vec: np.ndarray) -> np.ndarray:
-    """Left-right mirror of one RAW frame (before `normalize_frame`).
-
-    Swaps the two hand slots, swaps each left/right pose pair, and flips x.
-    Undetected points stay exactly zero, so a missing hand still looks
-    missing after normalisation. Used to read a signer whose dominant hand,
-    or whose camera's mirroring, is the opposite of most of the training data.
-    """
-    s = spec()
-    per_hand = s["hands"]["points_per_hand"]
-    n_hand = s["hands"]["count"] * per_hand
-    dims = s["dims"]
-    names = s["pose_index_names"]
-
-    pts = vec.reshape(-1, dims).copy()
-    hands = pts[:n_hand].copy()
-    pts[:per_hand], pts[per_hand:n_hand] = hands[per_hand:n_hand], hands[:per_hand]
-
-    pose = pts[n_hand:].copy()
-    for i, name in enumerate(names):
-        if name.startswith("left_"):
-            j = names.index("right_" + name[len("left_"):])
-            pose[i], pose[j] = pts[n_hand + j], pts[n_hand + i]
-    pts[n_hand:] = pose
-
-    detected = np.any(pts != 0, axis=1)
-    pts[detected, 0] = 1.0 - pts[detected, 0]
-    return pts.reshape(-1)
-
-
-def both_hands_fraction(raw_frames) -> float:
-    """Share of RAW frames in which both hands were detected (non-zero)."""
-    s = spec()
-    per_hand = s["hands"]["points_per_hand"] * s["dims"]
-    frames = list(raw_frames)
-    if not frames:
-        return 0.0
-    both = [np.any(f[:per_hand] != 0) and np.any(f[per_hand : 2 * per_hand] != 0) for f in frames]
-    return float(np.mean(both))
-
-
-#: Labels the model knows as separate classes that mean the same order item.
-#: The vocabulary maps FRIES to both "frenchfries" and "fry", and SODA to both
-#: "soda" and "pop", so the model splits its confidence between two labels and
-#: often neither clears the threshold. Their probabilities are added together
-#: under the first name.
-SYNONYMS: dict[str, str] = {"fry": "frenchfries", "pop": "soda"}
-
-
-def merge_synonyms(probs: np.ndarray, labels: list[str]) -> np.ndarray:
-    """Move each synonym's probability onto its canonical label (same shape)."""
-    out = probs.copy()
-    index = {label: i for i, label in enumerate(labels)}
-    for alias, canonical in SYNONYMS.items():
-        if alias in index and canonical in index:
-            out[index[canonical]] += out[index[alias]]
-            out[index[alias]] = 0.0
-    return out
+    out = np.stack([np.interp(dst, src, window[:, c]) for c in range(window.shape[1])], axis=1)
+    return out.astype(window.dtype if window.dtype.kind == "f" else np.float32)

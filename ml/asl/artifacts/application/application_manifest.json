@@ -1,0 +1,1618 @@
+{
+  "labels": [
+    "other",
+    "one",
+    "two",
+    "three",
+    "four",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "sandwich",
+    "zero",
+    "eleven",
+    "hundred",
+    "water",
+    "eat",
+    "bread",
+    "hamburger",
+    "drink",
+    "many",
+    "spicy",
+    "salt",
+    "more",
+    "help",
+    "yes",
+    "no",
+    "finish",
+    "apple",
+    "bacon",
+    "bag",
+    "big",
+    "breakfast",
+    "cake",
+    "change",
+    "cheese",
+    "chicken",
+    "chocolate",
+    "coffee",
+    "cold",
+    "cookie",
+    "cream",
+    "cup",
+    "dinner",
+    "egg",
+    "fish",
+    "five",
+    "frenchfries",
+    "fry",
+    "hot",
+    "hotdog",
+    "how",
+    "hungry",
+    "icecream",
+    "instead",
+    "juice",
+    "lettuce",
+    "lunch",
+    "meat",
+    "middle",
+    "milk",
+    "money",
+    "napkin",
+    "onion",
+    "orange",
+    "order",
+    "pay",
+    "pepper",
+    "pickle",
+    "pie",
+    "pizza",
+    "please",
+    "pop",
+    "potato",
+    "ready",
+    "remove",
+    "restaurant",
+    "salad",
+    "sauce",
+    "shake",
+    "small",
+    "soda",
+    "straw",
+    "sweet",
+    "tea",
+    "ten",
+    "thankyou",
+    "tomato",
+    "wait",
+    "want",
+    "without"
+  ],
+  "model_sha256": "099f382bdddd229d811380735edaaaec423240b2b4d1c747388e45c0ccf2fb3f",
+  "identity": {
+    "data": "47db12feca3501d4b3461b7f8316363f0ea423291c1762c015f185b84ac79d01",
+    "split": "770a367e1f1f09b7f1bb0fbfe68c8d0f30566df234eb6ede3aa0bdd7a4839013",
+    "initializer": "287d86250fe42a651535685af497aaffd1f93863aea2b36ce614fb6182af0f1a",
+    "epochs": 180,
+    "seed": 79,
+    "sources": {
+      "ml\\asl\\train_application.py": "2127ae7d65893b31be1e9b13130c7c073328950fc0fcfe84acfa9314f5c7eecd",
+      "ml\\asl\\train_focus.py": "d636eddb5e1992c09c37f48b26ac73d8e302531cf98f966432bf4ed2dab4ea1a"
+    }
+  },
+  "batch_composition": {
+    "background": 32,
+    "weighted_words": 96,
+    "word_weights": {
+      "numbers": 2,
+      "sandwich": 3,
+      "other_words": 1
+    }
+  },
+  "best_epoch": 65,
+  "epochs_completed": 145,
+  "calibration": {
+    "macro_recall": 0.5986716774161387,
+    "min_recall": 0.0,
+    "wrong_rate": 0.03654213253340605,
+    "score": 0.4890452798159205,
+    "per_class": {
+      "one": {
+        "windows": 28,
+        "correct": 16
+      },
+      "two": {
+        "windows": 27,
+        "correct": 17
+      },
+      "three": {
+        "windows": 27,
+        "correct": 14
+      },
+      "four": {
+        "windows": 30,
+        "correct": 20
+      },
+      "six": {
+        "windows": 26,
+        "correct": 25
+      },
+      "seven": {
+        "windows": 18,
+        "correct": 17
+      },
+      "eight": {
+        "windows": 18,
+        "correct": 16
+      },
+      "nine": {
+        "windows": 29,
+        "correct": 11
+      },
+      "sandwich": {
+        "windows": 89,
+        "correct": 58
+      },
+      "zero": {
+        "windows": 24,
+        "correct": 24
+      },
+      "eleven": {
+        "windows": 32,
+        "correct": 23
+      },
+      "hundred": {
+        "windows": 14,
+        "correct": 12
+      },
+      "water": {
+        "windows": 34,
+        "correct": 27
+      },
+      "eat": {
+        "windows": 70,
+        "correct": 33
+      },
+      "bread": {
+        "windows": 47,
+        "correct": 40
+      },
+      "hamburger": {
+        "windows": 39,
+        "correct": 14
+      },
+      "drink": {
+        "windows": 58,
+        "correct": 48
+      },
+      "many": {
+        "windows": 38,
+        "correct": 29
+      },
+      "spicy": {
+        "windows": 30,
+        "correct": 18
+      },
+      "salt": {
+        "windows": 37,
+        "correct": 25
+      },
+      "more": {
+        "windows": 39,
+        "correct": 24
+      },
+      "help": {
+        "windows": 40,
+        "correct": 24
+      },
+      "yes": {
+        "windows": 28,
+        "correct": 28
+      },
+      "no": {
+        "windows": 27,
+        "correct": 17
+      },
+      "finish": {
+        "windows": 46,
+        "correct": 28
+      },
+      "apple": {
+        "windows": 30,
+        "correct": 20
+      },
+      "bacon": {
+        "windows": 47,
+        "correct": 42
+      },
+      "bag": {
+        "windows": 78,
+        "correct": 59
+      },
+      "big": {
+        "windows": 39,
+        "correct": 31
+      },
+      "breakfast": {
+        "windows": 56,
+        "correct": 20
+      },
+      "cake": {
+        "windows": 24,
+        "correct": 10
+      },
+      "change": {
+        "windows": 30,
+        "correct": 21
+      },
+      "cheese": {
+        "windows": 30,
+        "correct": 21
+      },
+      "chicken": {
+        "windows": 8,
+        "correct": 0
+      },
+      "chocolate": {
+        "windows": 40,
+        "correct": 20
+      },
+      "coffee": {
+        "windows": 39,
+        "correct": 36
+      },
+      "cold": {
+        "windows": 29,
+        "correct": 27
+      },
+      "cookie": {
+        "windows": 48,
+        "correct": 20
+      },
+      "cream": {
+        "windows": 50,
+        "correct": 7
+      },
+      "cup": {
+        "windows": 37,
+        "correct": 12
+      },
+      "dinner": {
+        "windows": 44,
+        "correct": 27
+      },
+      "egg": {
+        "windows": 48,
+        "correct": 32
+      },
+      "fish": {
+        "windows": 40,
+        "correct": 23
+      },
+      "five": {
+        "windows": 16,
+        "correct": 0
+      },
+      "frenchfries": {
+        "windows": 40,
+        "correct": 19
+      },
+      "fry": {
+        "windows": 30,
+        "correct": 14
+      },
+      "hot": {
+        "windows": 27,
+        "correct": 13
+      },
+      "hotdog": {
+        "windows": 39,
+        "correct": 25
+      },
+      "how": {
+        "windows": 53,
+        "correct": 33
+      },
+      "hungry": {
+        "windows": 27,
+        "correct": 25
+      },
+      "icecream": {
+        "windows": 36,
+        "correct": 22
+      },
+      "instead": {
+        "windows": 16,
+        "correct": 8
+      },
+      "juice": {
+        "windows": 36,
+        "correct": 30
+      },
+      "lettuce": {
+        "windows": 74,
+        "correct": 56
+      },
+      "lunch": {
+        "windows": 68,
+        "correct": 29
+      },
+      "meat": {
+        "windows": 63,
+        "correct": 60
+      },
+      "middle": {
+        "windows": 32,
+        "correct": 3
+      },
+      "milk": {
+        "windows": 54,
+        "correct": 48
+      },
+      "money": {
+        "windows": 62,
+        "correct": 31
+      },
+      "napkin": {
+        "windows": 39,
+        "correct": 2
+      },
+      "onion": {
+        "windows": 28,
+        "correct": 24
+      },
+      "orange": {
+        "windows": 43,
+        "correct": 20
+      },
+      "order": {
+        "windows": 65,
+        "correct": 31
+      },
+      "pay": {
+        "windows": 37,
+        "correct": 29
+      },
+      "pepper": {
+        "windows": 39,
+        "correct": 6
+      },
+      "pickle": {
+        "windows": 47,
+        "correct": 31
+      },
+      "pie": {
+        "windows": 38,
+        "correct": 5
+      },
+      "pizza": {
+        "windows": 70,
+        "correct": 35
+      },
+      "please": {
+        "windows": 40,
+        "correct": 35
+      },
+      "pop": {
+        "windows": 100,
+        "correct": 66
+      },
+      "potato": {
+        "windows": 40,
+        "correct": 14
+      },
+      "ready": {
+        "windows": 14,
+        "correct": 11
+      },
+      "remove": {
+        "windows": 31,
+        "correct": 7
+      },
+      "restaurant": {
+        "windows": 32,
+        "correct": 20
+      },
+      "salad": {
+        "windows": 39,
+        "correct": 16
+      },
+      "sauce": {
+        "windows": 45,
+        "correct": 28
+      },
+      "shake": {
+        "windows": 62,
+        "correct": 30
+      },
+      "small": {
+        "windows": 36,
+        "correct": 29
+      },
+      "soda": {
+        "windows": 39,
+        "correct": 15
+      },
+      "straw": {
+        "windows": 14,
+        "correct": 9
+      },
+      "sweet": {
+        "windows": 22,
+        "correct": 13
+      },
+      "tea": {
+        "windows": 39,
+        "correct": 33
+      },
+      "ten": {
+        "windows": 16,
+        "correct": 4
+      },
+      "thankyou": {
+        "windows": 28,
+        "correct": 13
+      },
+      "tomato": {
+        "windows": 32,
+        "correct": 21
+      },
+      "wait": {
+        "windows": 39,
+        "correct": 32
+      },
+      "want": {
+        "windows": 41,
+        "correct": 22
+      },
+      "without": {
+        "windows": 30,
+        "correct": 13
+      }
+    }
+  },
+  "test": {
+    "macro_recall": 0.6378976062832341,
+    "min_recall": 0.0,
+    "wrong_rate": 0.034249471458773786,
+    "score": 0.5351491919069128,
+    "per_class": {
+      "one": {
+        "windows": 25,
+        "correct": 4
+      },
+      "two": {
+        "windows": 24,
+        "correct": 21
+      },
+      "three": {
+        "windows": 13,
+        "correct": 13
+      },
+      "four": {
+        "windows": 15,
+        "correct": 12
+      },
+      "six": {
+        "windows": 20,
+        "correct": 18
+      },
+      "seven": {
+        "windows": 21,
+        "correct": 15
+      },
+      "eight": {
+        "windows": 25,
+        "correct": 20
+      },
+      "nine": {
+        "windows": 16,
+        "correct": 16
+      },
+      "sandwich": {
+        "windows": 102,
+        "correct": 63
+      },
+      "zero": {
+        "windows": 21,
+        "correct": 14
+      },
+      "eleven": {
+        "windows": 16,
+        "correct": 14
+      },
+      "hundred": {
+        "windows": 21,
+        "correct": 21
+      },
+      "water": {
+        "windows": 16,
+        "correct": 12
+      },
+      "eat": {
+        "windows": 31,
+        "correct": 2
+      },
+      "bread": {
+        "windows": 24,
+        "correct": 16
+      },
+      "hamburger": {
+        "windows": 17,
+        "correct": 7
+      },
+      "drink": {
+        "windows": 37,
+        "correct": 32
+      },
+      "many": {
+        "windows": 16,
+        "correct": 10
+      },
+      "spicy": {
+        "windows": 16,
+        "correct": 2
+      },
+      "salt": {
+        "windows": 24,
+        "correct": 19
+      },
+      "more": {
+        "windows": 24,
+        "correct": 24
+      },
+      "help": {
+        "windows": 16,
+        "correct": 10
+      },
+      "yes": {
+        "windows": 24,
+        "correct": 22
+      },
+      "no": {
+        "windows": 14,
+        "correct": 14
+      },
+      "finish": {
+        "windows": 16,
+        "correct": 9
+      },
+      "apple": {
+        "windows": 16,
+        "correct": 16
+      },
+      "bacon": {
+        "windows": 16,
+        "correct": 12
+      },
+      "bag": {
+        "windows": 40,
+        "correct": 23
+      },
+      "big": {
+        "windows": 24,
+        "correct": 24
+      },
+      "breakfast": {
+        "windows": 32,
+        "correct": 25
+      },
+      "cake": {
+        "windows": 8,
+        "correct": 1
+      },
+      "change": {
+        "windows": 24,
+        "correct": 20
+      },
+      "cheese": {
+        "windows": 16,
+        "correct": 8
+      },
+      "chicken": {
+        "windows": 8,
+        "correct": 0
+      },
+      "chocolate": {
+        "windows": 16,
+        "correct": 6
+      },
+      "coffee": {
+        "windows": 21,
+        "correct": 13
+      },
+      "cold": {
+        "windows": 16,
+        "correct": 9
+      },
+      "cookie": {
+        "windows": 16,
+        "correct": 14
+      },
+      "cream": {
+        "windows": 40,
+        "correct": 5
+      },
+      "cup": {
+        "windows": 24,
+        "correct": 12
+      },
+      "dinner": {
+        "windows": 37,
+        "correct": 19
+      },
+      "egg": {
+        "windows": 16,
+        "correct": 12
+      },
+      "fish": {
+        "windows": 24,
+        "correct": 22
+      },
+      "five": {
+        "windows": 8,
+        "correct": 0
+      },
+      "frenchfries": {
+        "windows": 24,
+        "correct": 6
+      },
+      "fry": {
+        "windows": 24,
+        "correct": 10
+      },
+      "hot": {
+        "windows": 24,
+        "correct": 21
+      },
+      "hotdog": {
+        "windows": 24,
+        "correct": 21
+      },
+      "how": {
+        "windows": 40,
+        "correct": 31
+      },
+      "hungry": {
+        "windows": 24,
+        "correct": 10
+      },
+      "icecream": {
+        "windows": 16,
+        "correct": 11
+      },
+      "instead": {
+        "windows": 24,
+        "correct": 15
+      },
+      "juice": {
+        "windows": 40,
+        "correct": 34
+      },
+      "lettuce": {
+        "windows": 48,
+        "correct": 38
+      },
+      "lunch": {
+        "windows": 64,
+        "correct": 32
+      },
+      "meat": {
+        "windows": 40,
+        "correct": 26
+      },
+      "middle": {
+        "windows": 16,
+        "correct": 16
+      },
+      "milk": {
+        "windows": 32,
+        "correct": 17
+      },
+      "money": {
+        "windows": 48,
+        "correct": 28
+      },
+      "napkin": {
+        "windows": 24,
+        "correct": 9
+      },
+      "onion": {
+        "windows": 16,
+        "correct": 13
+      },
+      "orange": {
+        "windows": 16,
+        "correct": 4
+      },
+      "order": {
+        "windows": 32,
+        "correct": 15
+      },
+      "pay": {
+        "windows": 24,
+        "correct": 24
+      },
+      "pepper": {
+        "windows": 24,
+        "correct": 7
+      },
+      "pickle": {
+        "windows": 24,
+        "correct": 10
+      },
+      "pie": {
+        "windows": 24,
+        "correct": 4
+      },
+      "pizza": {
+        "windows": 40,
+        "correct": 36
+      },
+      "please": {
+        "windows": 24,
+        "correct": 24
+      },
+      "pop": {
+        "windows": 72,
+        "correct": 44
+      },
+      "potato": {
+        "windows": 24,
+        "correct": 15
+      },
+      "ready": {
+        "windows": 22,
+        "correct": 14
+      },
+      "remove": {
+        "windows": 16,
+        "correct": 6
+      },
+      "restaurant": {
+        "windows": 24,
+        "correct": 14
+      },
+      "salad": {
+        "windows": 24,
+        "correct": 16
+      },
+      "sauce": {
+        "windows": 32,
+        "correct": 28
+      },
+      "shake": {
+        "windows": 32,
+        "correct": 16
+      },
+      "small": {
+        "windows": 24,
+        "correct": 15
+      },
+      "soda": {
+        "windows": 16,
+        "correct": 5
+      },
+      "straw": {
+        "windows": 16,
+        "correct": 14
+      },
+      "sweet": {
+        "windows": 24,
+        "correct": 17
+      },
+      "tea": {
+        "windows": 16,
+        "correct": 8
+      },
+      "ten": {
+        "windows": 8,
+        "correct": 6
+      },
+      "thankyou": {
+        "windows": 16,
+        "correct": 11
+      },
+      "tomato": {
+        "windows": 24,
+        "correct": 13
+      },
+      "wait": {
+        "windows": 16,
+        "correct": 7
+      },
+      "want": {
+        "windows": 64,
+        "correct": 45
+      },
+      "without": {
+        "windows": 12,
+        "correct": 12
+      }
+    }
+  },
+  "onnx_max_error": 3.337860107421875e-06,
+  "split": {
+    "labels": [
+      "other",
+      "one",
+      "two",
+      "three",
+      "four",
+      "six",
+      "seven",
+      "eight",
+      "nine",
+      "sandwich",
+      "zero",
+      "eleven",
+      "hundred",
+      "water",
+      "eat",
+      "bread",
+      "hamburger",
+      "drink",
+      "many",
+      "spicy",
+      "salt",
+      "more",
+      "help",
+      "yes",
+      "no",
+      "finish",
+      "apple",
+      "bacon",
+      "bag",
+      "big",
+      "breakfast",
+      "cake",
+      "change",
+      "cheese",
+      "chicken",
+      "chocolate",
+      "coffee",
+      "cold",
+      "cookie",
+      "cream",
+      "cup",
+      "dinner",
+      "egg",
+      "fish",
+      "five",
+      "frenchfries",
+      "fry",
+      "hot",
+      "hotdog",
+      "how",
+      "hungry",
+      "icecream",
+      "instead",
+      "juice",
+      "lettuce",
+      "lunch",
+      "meat",
+      "middle",
+      "milk",
+      "money",
+      "napkin",
+      "onion",
+      "orange",
+      "order",
+      "pay",
+      "pepper",
+      "pickle",
+      "pie",
+      "pizza",
+      "please",
+      "pop",
+      "potato",
+      "ready",
+      "remove",
+      "restaurant",
+      "salad",
+      "sauce",
+      "shake",
+      "small",
+      "soda",
+      "straw",
+      "sweet",
+      "tea",
+      "ten",
+      "thankyou",
+      "tomato",
+      "wait",
+      "want",
+      "without"
+    ],
+    "held_signers": [
+      "P10",
+      "P11",
+      "P12",
+      "P14",
+      "P20",
+      "P21",
+      "P28",
+      "P3",
+      "P30",
+      "P31",
+      "P32",
+      "P36",
+      "P37",
+      "P44",
+      "P45",
+      "P7",
+      "WLASL-105",
+      "WLASL-118",
+      "WLASL-12",
+      "WLASL-38",
+      "WLASL-56",
+      "WLASL-6"
+    ],
+    "calibration_signers": [
+      "P10",
+      "P11",
+      "P14",
+      "P20",
+      "P21",
+      "P30",
+      "P36",
+      "P7",
+      "WLASL-105",
+      "WLASL-12",
+      "WLASL-6"
+    ],
+    "test_signers": [
+      "P12",
+      "P28",
+      "P3",
+      "P31",
+      "P32",
+      "P37",
+      "P44",
+      "P45",
+      "WLASL-118",
+      "WLASL-38",
+      "WLASL-56"
+    ],
+    "caveat": "WLASL identities are disjoint within WLASL. Cross-dataset human identity and legacy pretraining exclusions are unverified."
+  },
+  "threshold": 0.7,
+  "minimum_frames": 8,
+  "caveat": "Window diagnostics only. Full-video calibration and release gates are mandatory.",
+  "thresholds": {
+    "one": 0.8,
+    "two": 0.8,
+    "three": 0.6,
+    "four": 0.8,
+    "six": 0.8,
+    "seven": 0.8,
+    "eight": 0.7,
+    "nine": 0.6,
+    "sandwich": 0.95,
+    "zero": 0.8,
+    "eleven": 0.95,
+    "hundred": 0.8,
+    "water": 0.6,
+    "eat": 0.8,
+    "bread": 0.8,
+    "hamburger": 0.6,
+    "drink": 0.8,
+    "many": 0.6,
+    "spicy": 0.7,
+    "salt": 0.8,
+    "more": 0.8,
+    "help": 0.5,
+    "yes": 0.8,
+    "no": 0.95,
+    "finish": 0.7,
+    "apple": 0.7,
+    "bacon": 0.8,
+    "bag": 0.8,
+    "big": 0.8,
+    "breakfast": 0.8,
+    "cake": 0.8,
+    "change": 0.8,
+    "cheese": 0.8,
+    "chicken": 0.8,
+    "chocolate": 0.8,
+    "coffee": 0.8,
+    "cold": 0.8,
+    "cookie": 0.95,
+    "cream": 0.95,
+    "cup": 0.6,
+    "dinner": 0.8,
+    "egg": 0.8,
+    "fish": 0.8,
+    "five": 0.8,
+    "frenchfries": 0.8,
+    "fry": 0.8,
+    "hot": 0.8,
+    "hotdog": 0.8,
+    "how": 0.8,
+    "hungry": 0.8,
+    "icecream": 0.8,
+    "instead": 0.7,
+    "juice": 0.7,
+    "lettuce": 0.8,
+    "lunch": 0.8,
+    "meat": 0.8,
+    "middle": 0.8,
+    "milk": 0.7,
+    "money": 0.5,
+    "napkin": 0.7,
+    "onion": 0.95,
+    "orange": 0.8,
+    "order": 0.6,
+    "pay": 0.7,
+    "pepper": 0.5,
+    "pickle": 0.7,
+    "pie": 0.8,
+    "pizza": 0.8,
+    "please": 0.8,
+    "pop": 0.6,
+    "potato": 0.5,
+    "ready": 0.7,
+    "remove": 0.8,
+    "restaurant": 0.8,
+    "salad": 0.9,
+    "sauce": 0.8,
+    "shake": 0.8,
+    "small": 0.6,
+    "soda": 0.5,
+    "straw": 0.6,
+    "sweet": 0.8,
+    "tea": 0.8,
+    "ten": 0.6,
+    "thankyou": 0.8,
+    "tomato": 0.8,
+    "wait": 0.6,
+    "want": 0.7,
+    "without": 0.8
+  },
+  "minimum_frames_by_label": {
+    "one": 4,
+    "two": 6,
+    "three": 4,
+    "four": 6,
+    "six": 6,
+    "seven": 6,
+    "eight": 4,
+    "nine": 6,
+    "sandwich": 6,
+    "zero": 6,
+    "eleven": 6,
+    "hundred": 6,
+    "water": 4,
+    "eat": 4,
+    "bread": 6,
+    "hamburger": 16,
+    "drink": 6,
+    "many": 6,
+    "spicy": 6,
+    "salt": 6,
+    "more": 6,
+    "help": 6,
+    "yes": 6,
+    "no": 4,
+    "finish": 6,
+    "apple": 6,
+    "bacon": 6,
+    "bag": 6,
+    "big": 6,
+    "breakfast": 6,
+    "cake": 6,
+    "change": 6,
+    "cheese": 12,
+    "chicken": 6,
+    "chocolate": 6,
+    "coffee": 6,
+    "cold": 6,
+    "cookie": 6,
+    "cream": 6,
+    "cup": 6,
+    "dinner": 6,
+    "egg": 6,
+    "fish": 8,
+    "five": 6,
+    "frenchfries": 4,
+    "fry": 6,
+    "hot": 6,
+    "hotdog": 6,
+    "how": 6,
+    "hungry": 4,
+    "icecream": 10,
+    "instead": 6,
+    "juice": 6,
+    "lettuce": 6,
+    "lunch": 6,
+    "meat": 6,
+    "middle": 6,
+    "milk": 6,
+    "money": 4,
+    "napkin": 6,
+    "onion": 6,
+    "orange": 6,
+    "order": 6,
+    "pay": 6,
+    "pepper": 12,
+    "pickle": 4,
+    "pie": 12,
+    "pizza": 6,
+    "please": 6,
+    "pop": 6,
+    "potato": 10,
+    "ready": 6,
+    "remove": 6,
+    "restaurant": 6,
+    "salad": 6,
+    "sauce": 6,
+    "shake": 6,
+    "small": 4,
+    "soda": 6,
+    "straw": 6,
+    "sweet": 6,
+    "tea": 6,
+    "ten": 6,
+    "thankyou": 6,
+    "tomato": 6,
+    "wait": 6,
+    "want": 6,
+    "without": 6
+  },
+  "calibration_selection": {
+    "one": {
+      "threshold": 0.8,
+      "minimum_frames": 4,
+      "calibration_score": 3
+    },
+    "two": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 3
+    },
+    "three": {
+      "threshold": 0.6,
+      "minimum_frames": 4,
+      "calibration_score": 4
+    },
+    "four": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 4
+    },
+    "six": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 4
+    },
+    "seven": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 3
+    },
+    "eight": {
+      "threshold": 0.7,
+      "minimum_frames": 4,
+      "calibration_score": 3
+    },
+    "nine": {
+      "threshold": 0.6,
+      "minimum_frames": 6,
+      "calibration_score": 3
+    },
+    "sandwich": {
+      "threshold": 0.95,
+      "minimum_frames": 6,
+      "calibration_score": 7
+    },
+    "zero": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 4
+    },
+    "eleven": {
+      "threshold": 0.95,
+      "minimum_frames": 6,
+      "calibration_score": 3
+    },
+    "hundred": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 2
+    },
+    "water": {
+      "threshold": 0.6,
+      "minimum_frames": 4,
+      "calibration_score": 5
+    },
+    "eat": {
+      "threshold": 0.8,
+      "minimum_frames": 4,
+      "calibration_score": 5
+    },
+    "bread": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 6
+    },
+    "hamburger": {
+      "threshold": 0.6,
+      "minimum_frames": 16,
+      "calibration_score": 3
+    },
+    "drink": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 8
+    },
+    "many": {
+      "threshold": 0.6,
+      "minimum_frames": 6,
+      "calibration_score": 5
+    },
+    "spicy": {
+      "threshold": 0.7,
+      "minimum_frames": 6,
+      "calibration_score": 3
+    },
+    "salt": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 4
+    },
+    "more": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 4
+    },
+    "help": {
+      "threshold": 0.5,
+      "minimum_frames": 6,
+      "calibration_score": 4
+    },
+    "yes": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 4
+    },
+    "no": {
+      "threshold": 0.95,
+      "minimum_frames": 4,
+      "calibration_score": 3
+    },
+    "finish": {
+      "threshold": 0.7,
+      "minimum_frames": 6,
+      "calibration_score": 5
+    },
+    "apple": {
+      "threshold": 0.7,
+      "minimum_frames": 6,
+      "calibration_score": 3
+    },
+    "bacon": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 6
+    },
+    "bag": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 10
+    },
+    "big": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 4
+    },
+    "breakfast": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 3
+    },
+    "cake": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 2
+    },
+    "change": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 3
+    },
+    "cheese": {
+      "threshold": 0.8,
+      "minimum_frames": 12,
+      "calibration_score": 3
+    },
+    "chicken": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 0
+    },
+    "chocolate": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 3
+    },
+    "coffee": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 5
+    },
+    "cold": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 4
+    },
+    "cookie": {
+      "threshold": 0.95,
+      "minimum_frames": 6,
+      "calibration_score": 1
+    },
+    "cream": {
+      "threshold": 0.95,
+      "minimum_frames": 6,
+      "calibration_score": 1
+    },
+    "cup": {
+      "threshold": 0.6,
+      "minimum_frames": 6,
+      "calibration_score": 4
+    },
+    "dinner": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 5
+    },
+    "egg": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 5
+    },
+    "fish": {
+      "threshold": 0.8,
+      "minimum_frames": 8,
+      "calibration_score": 3
+    },
+    "five": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 0
+    },
+    "frenchfries": {
+      "threshold": 0.8,
+      "minimum_frames": 4,
+      "calibration_score": 3
+    },
+    "fry": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 3
+    },
+    "hot": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 2
+    },
+    "hotdog": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 4
+    },
+    "how": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 5
+    },
+    "hungry": {
+      "threshold": 0.8,
+      "minimum_frames": 4,
+      "calibration_score": 4
+    },
+    "icecream": {
+      "threshold": 0.8,
+      "minimum_frames": 10,
+      "calibration_score": 3
+    },
+    "instead": {
+      "threshold": 0.7,
+      "minimum_frames": 6,
+      "calibration_score": 2
+    },
+    "juice": {
+      "threshold": 0.7,
+      "minimum_frames": 6,
+      "calibration_score": 5
+    },
+    "lettuce": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 8
+    },
+    "lunch": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 4
+    },
+    "meat": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 8
+    },
+    "middle": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 1
+    },
+    "milk": {
+      "threshold": 0.7,
+      "minimum_frames": 6,
+      "calibration_score": 7
+    },
+    "money": {
+      "threshold": 0.5,
+      "minimum_frames": 4,
+      "calibration_score": 6
+    },
+    "napkin": {
+      "threshold": 0.7,
+      "minimum_frames": 6,
+      "calibration_score": 1
+    },
+    "onion": {
+      "threshold": 0.95,
+      "minimum_frames": 6,
+      "calibration_score": 3
+    },
+    "orange": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 3
+    },
+    "order": {
+      "threshold": 0.6,
+      "minimum_frames": 6,
+      "calibration_score": 7
+    },
+    "pay": {
+      "threshold": 0.7,
+      "minimum_frames": 6,
+      "calibration_score": 5
+    },
+    "pepper": {
+      "threshold": 0.5,
+      "minimum_frames": 12,
+      "calibration_score": 2
+    },
+    "pickle": {
+      "threshold": 0.7,
+      "minimum_frames": 4,
+      "calibration_score": 5
+    },
+    "pie": {
+      "threshold": 0.8,
+      "minimum_frames": 12,
+      "calibration_score": 1
+    },
+    "pizza": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 6
+    },
+    "please": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 5
+    },
+    "pop": {
+      "threshold": 0.6,
+      "minimum_frames": 6,
+      "calibration_score": 11
+    },
+    "potato": {
+      "threshold": 0.5,
+      "minimum_frames": 10,
+      "calibration_score": 4
+    },
+    "ready": {
+      "threshold": 0.7,
+      "minimum_frames": 6,
+      "calibration_score": 2
+    },
+    "remove": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 2
+    },
+    "restaurant": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 2
+    },
+    "salad": {
+      "threshold": 0.9,
+      "minimum_frames": 6,
+      "calibration_score": 2
+    },
+    "sauce": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 4
+    },
+    "shake": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 4
+    },
+    "small": {
+      "threshold": 0.6,
+      "minimum_frames": 4,
+      "calibration_score": 5
+    },
+    "soda": {
+      "threshold": 0.5,
+      "minimum_frames": 6,
+      "calibration_score": 3
+    },
+    "straw": {
+      "threshold": 0.6,
+      "minimum_frames": 6,
+      "calibration_score": 2
+    },
+    "sweet": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 2
+    },
+    "tea": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 5
+    },
+    "ten": {
+      "threshold": 0.6,
+      "minimum_frames": 6,
+      "calibration_score": 2
+    },
+    "thankyou": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 2
+    },
+    "tomato": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 4
+    },
+    "wait": {
+      "threshold": 0.6,
+      "minimum_frames": 6,
+      "calibration_score": 5
+    },
+    "want": {
+      "threshold": 0.7,
+      "minimum_frames": 6,
+      "calibration_score": 5
+    },
+    "without": {
+      "threshold": 0.8,
+      "minimum_frames": 6,
+      "calibration_score": 2
+    }
+  },
+  "calibration_manifest_sha256": "3a513facc9aa0f2db405fc24b0d161b7b5b236b7c1daa5664e650bbe61694199",
+  "preserve_labels": [
+    "eight",
+    "one",
+    "sandwich",
+    "seven",
+    "six",
+    "three",
+    "two"
+  ],
+  "preserve_competing_threshold": 0.25,
+  "preserve_competing_support": 0.04
+}

@@ -6,3 +6,6 @@ pydantic>=2.9
 # Inference for the trained ASL model. Optional until ml/asl exports one:
 # the service starts without it and says so loudly.
 onnxruntime>=1.20
+
+# Local microphone transcription; does not depend on browser vendor speech servers.
+faster-whisper>=1.2,<2

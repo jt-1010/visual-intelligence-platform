@@ -1,0 +1,479 @@
+{
+  "labels": [
+    "other",
+    "one",
+    "two",
+    "three",
+    "four",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "sandwich",
+    "water",
+    "eat",
+    "bread",
+    "hamburger",
+    "drink",
+    "many",
+    "spicy",
+    "salt",
+    "more",
+    "help",
+    "yes",
+    "no",
+    "finish"
+  ],
+  "recover_labels": [
+    "one",
+    "two",
+    "three",
+    "sandwich"
+  ],
+  "seed": 31,
+  "epochs_completed": 155,
+  "angles": true,
+  "spatial": true,
+  "recent": true,
+  "initialization": "from scratch",
+  "source": "Real videos extracted by the production browser LandmarkEngine, causal serving windows. Explicit contrast classes. Missing-hand-preserving augmentation.",
+  "batch_composition": {
+    "other": 40,
+    "sandwich": 16,
+    "numbers": 48,
+    "known_contrasts": 24
+  },
+  "focus_threshold": 0.7,
+  "short_stride_frames": 2,
+  "dataset_sha256": "8efa5ea00efef47fc24a8d4e6093015eb2e7687ce7fc44617232dda782854784",
+  "dataset_summary": {
+    "train": {
+      "clips": 689,
+      "clips_without_usable_windows": 5,
+      "skipped_recordings": [
+        "9132052531915253-TWO.mp4",
+        "9864077306479329-TWO.mp4",
+        "25176105716349584-SANDWICH 4.mp4",
+        "08228267952066615-NO.mp4",
+        "8255103409999225-GIVE.mp4"
+      ],
+      "windows_by_class": {
+        "sandwich": 733,
+        "three": 181,
+        "four": 179,
+        "one": 162,
+        "seven": 187,
+        "six": 190,
+        "eight": 191,
+        "two": 164,
+        "nine": 191,
+        "water": 75,
+        "eat": 76,
+        "bread": 80,
+        "hamburger": 80,
+        "drink": 79,
+        "many": 80,
+        "spicy": 79,
+        "salt": 80,
+        "more": 77,
+        "help": 80,
+        "yes": 78,
+        "no": 72,
+        "finish": 77,
+        "other": 2134
+      },
+      "manifest_sha256": "df595dcfb014f9f08d58ec352c13f39c3cc9ac7255600528ded7a56ee586c956"
+    },
+    "evaluation": {
+      "clips": 126,
+      "clips_without_usable_windows": 2,
+      "skipped_recordings": [
+        "13472212573182674-BOOK.mp4",
+        "7964322222241194-FOUR.mp4"
+      ],
+      "windows_by_class": {
+        "sandwich": 197,
+        "two": 56,
+        "one": 68,
+        "three": 51,
+        "four": 54,
+        "six": 54,
+        "seven": 45,
+        "eight": 51,
+        "nine": 45,
+        "other": 106,
+        "hamburger": 16,
+        "eat": 13,
+        "bread": 16,
+        "water": 16,
+        "yes": 12,
+        "drink": 7,
+        "many": 16,
+        "spicy": 16,
+        "salt": 16,
+        "more": 16,
+        "help": 16,
+        "no": 16,
+        "finish": 15
+      },
+      "manifest_sha256": "48ba2ff7cb572a11833d6155d2f0291a4d28e1a7b1f664b89ae4fddfc1a2e4e5"
+    },
+    "windows": 6243,
+    "labels": [
+      "other",
+      "one",
+      "two",
+      "three",
+      "four",
+      "six",
+      "seven",
+      "eight",
+      "nine",
+      "sandwich",
+      "water",
+      "eat",
+      "bread",
+      "hamburger",
+      "drink",
+      "many",
+      "spicy",
+      "salt",
+      "more",
+      "help",
+      "yes",
+      "no",
+      "finish"
+    ],
+    "counts": {
+      "sandwich": 930,
+      "three": 232,
+      "four": 233,
+      "one": 230,
+      "seven": 232,
+      "six": 244,
+      "eight": 242,
+      "two": 220,
+      "nine": 236,
+      "water": 91,
+      "eat": 89,
+      "bread": 96,
+      "hamburger": 96,
+      "drink": 86,
+      "many": 96,
+      "spicy": 95,
+      "salt": 96,
+      "more": 93,
+      "help": 96,
+      "yes": 90,
+      "no": 88,
+      "finish": 92,
+      "other": 2240
+    }
+  },
+  "preprocessing_sha256": {
+    "ml/feature_spec.json": "3dec45612f6889de928828339648cd44df3342cbad7407b7b818aa2e83844dcc",
+    "services/ml/app/features.py": "88af9ad256f87c35ade91ec9f7627ef104872b7782dc15103d84c07b0734720f",
+    "services/ml/app/segmenter.py": "145d6e68a307e87eb821f444a55efe65aa75df2715bf5e02aeb1542771a5196f",
+    "web/lib/mediapipe/landmarks.ts": "bb192caad17a2cfb364324e048badc47385a65122c8d803586b1d80c6576e292",
+    "web/lib/mediapipe/hands.ts": "413104df09196f5640d0e4e473e71071fd6755ef496f0467ec4e1b331013f0e8",
+    "web/public/models/hand_landmarker.task": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+    "web/public/models/pose_landmarker_lite.task": "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a"
+  },
+  "train_signers": [
+    "P15",
+    "P16",
+    "P17",
+    "P18",
+    "P22",
+    "P23",
+    "P24",
+    "P25",
+    "P26",
+    "P27",
+    "P29",
+    "P33",
+    "P34",
+    "P35",
+    "P38",
+    "P39",
+    "P4",
+    "P40",
+    "P41",
+    "P42",
+    "P43",
+    "P46",
+    "P47",
+    "P48",
+    "P49",
+    "P5",
+    "P50",
+    "P51",
+    "P52",
+    "P6",
+    "P8",
+    "P9"
+  ],
+  "validation_signers": [
+    "P10",
+    "P11",
+    "P14",
+    "P20",
+    "P21",
+    "P30",
+    "P36",
+    "P7"
+  ],
+  "test_signers": [
+    "P12",
+    "P28",
+    "P3",
+    "P31",
+    "P32",
+    "P37",
+    "P44",
+    "P45"
+  ],
+  "training_clips": 684,
+  "caveat": "Window metrics are calibration diagnostics, not video or live-human accuracy. Release requires full stream replay and real-time camera verification.",
+  "window_selected_epoch": 80,
+  "checkpoint_epoch": 25,
+  "selection": "Released after complete real-camera stream validation, fresh end-to-end camera regressions, and no loss of baseline successes.",
+  "checkpoint_window_validation_at_0.7": {
+    "macro_accepted_recall": 0.7308377092189728,
+    "wrong_foreground_rate": 0.026865671641791045,
+    "background_false_rate": 0.005208333333333333,
+    "accepted_precision": 0.9612403100775194,
+    "per_class": {
+      "one": {
+        "windows": 36,
+        "correct_accepted": 35
+      },
+      "two": {
+        "windows": 32,
+        "correct_accepted": 19
+      },
+      "three": {
+        "windows": 35,
+        "correct_accepted": 28
+      },
+      "four": {
+        "windows": 38,
+        "correct_accepted": 20
+      },
+      "six": {
+        "windows": 30,
+        "correct_accepted": 23
+      },
+      "seven": {
+        "windows": 21,
+        "correct_accepted": 17
+      },
+      "eight": {
+        "windows": 20,
+        "correct_accepted": 11
+      },
+      "nine": {
+        "windows": 29,
+        "correct_accepted": 23
+      },
+      "sandwich": {
+        "windows": 94,
+        "correct_accepted": 72
+      }
+    }
+  },
+  "training_manifest_sha256": "5f757db038907544428637caf025cfcd4a6d4ba946e0c6eb2d1ed54eab2a3cda",
+  "checkpoint_sha256": "ffbb85e2ff79b2da433fa92dc20f6cb54ba18c4e2dbb4a9f75883f23d398abc9",
+  "model_sha256": "c86fdc3cd1f712bd2173044e9ba65b20b7b70b252c4d39abb498dcfd044d9398",
+  "onnx_max_error": 1.3113021850585938e-06,
+  "focus_thresholds": {
+    "one": 0.7,
+    "two": 0.6,
+    "three": 0.7,
+    "sandwich": 0.5
+  },
+  "global_profiles_sha256": "0f2eff4ee5c134b52b9a2da3f730f9906ee414213fb905482f0ca496fa4409a5",
+  "calibration_summary": {
+    "threshold": 0.7,
+    "clips": 76,
+    "correct": 47,
+    "supported": 66,
+    "focus_correct": 46,
+    "focus_exact": 46,
+    "focus_total": 49,
+    "unknown": 10,
+    "unknown_false_activations": 0,
+    "wrong_events": 0,
+    "per_class": {
+      "bread": {
+        "clips": 2,
+        "correct": 0,
+        "exact": 0
+      },
+      "drink": {
+        "clips": 1,
+        "correct": 0,
+        "exact": 0
+      },
+      "eat": {
+        "clips": 2,
+        "correct": 0,
+        "exact": 0
+      },
+      "eight": {
+        "clips": 3,
+        "correct": 3,
+        "exact": 3
+      },
+      "finish": {
+        "clips": 1,
+        "correct": 0,
+        "exact": 0
+      },
+      "four": {
+        "clips": 6,
+        "correct": 5,
+        "exact": 5
+      },
+      "hamburger": {
+        "clips": 2,
+        "correct": 0,
+        "exact": 0
+      },
+      "help": {
+        "clips": 1,
+        "correct": 0,
+        "exact": 0
+      },
+      "many": {
+        "clips": 1,
+        "correct": 0,
+        "exact": 0
+      },
+      "more": {
+        "clips": 1,
+        "correct": 0,
+        "exact": 0
+      },
+      "nine": {
+        "clips": 4,
+        "correct": 4,
+        "exact": 4
+      },
+      "no": {
+        "clips": 2,
+        "correct": 1,
+        "exact": 1
+      },
+      "one": {
+        "clips": 6,
+        "correct": 5,
+        "exact": 5
+      },
+      "sandwich": {
+        "clips": 13,
+        "correct": 12,
+        "exact": 12
+      },
+      "seven": {
+        "clips": 3,
+        "correct": 3,
+        "exact": 3
+      },
+      "six": {
+        "clips": 4,
+        "correct": 4,
+        "exact": 4
+      },
+      "spicy": {
+        "clips": 2,
+        "correct": 0,
+        "exact": 0
+      },
+      "three": {
+        "clips": 5,
+        "correct": 5,
+        "exact": 5
+      },
+      "two": {
+        "clips": 5,
+        "correct": 5,
+        "exact": 5
+      },
+      "water": {
+        "clips": 1,
+        "correct": 0,
+        "exact": 0
+      },
+      "yes": {
+        "clips": 1,
+        "correct": 0,
+        "exact": 0
+      }
+    }
+  },
+  "calibration_manifest_sha256": "fa76427cc27bff41f0e0daaed32f63dcc25c25e2bbe68a74f96c6d24304946b3",
+  "geometry": {
+    "model_sha256": "753f9a3747d2cb0cd1c3af3134eda0e08abd23d531095d937ee0faf41feb84fd",
+    "labels": [
+      "other",
+      "one",
+      "two",
+      "three",
+      "four",
+      "six",
+      "seven",
+      "eight",
+      "nine",
+      "sandwich",
+      "water",
+      "eat",
+      "bread",
+      "hamburger",
+      "drink",
+      "many",
+      "spicy",
+      "salt",
+      "more",
+      "help",
+      "yes",
+      "no",
+      "finish"
+    ],
+    "thresholds": {
+      "two": 0.85,
+      "four": 0.6,
+      "sandwich": 0.85
+    },
+    "other_veto": 0.9,
+    "shape_only": true,
+    "checkpoint_epoch": 10,
+    "training_manifest_sha256": "d0ab913feca907a55e769d1563ac858f9e266764ea0637aa66433a3c4e2568ad"
+  },
+  "camera_calibration": {
+    "clips": 76,
+    "report_sha256": "eb89a3c257e0882131dd294ffaf10a91bd70e5e18c8ae776c23267d1b77567fc",
+    "excludes_test_signers": true,
+    "trace_sources_sha256": "37b78301ea426f1cec46df5fd0cc7931eabc054f282a977cad799e9442d2da90",
+    "live_camera_clips": 6
+  },
+  "background_veto": true,
+  "release": {
+    "baseline_regressions": 0,
+    "limitations": "ASL Citizen regression cohort; five fixed-cohort misses and intermittent SANDWICH/P28. Unverified legacy pretraining exclusion and general human accuracy.",
+    "unknown_false_activations": 0,
+    "reports": {
+      "recognition-release-gates.json": "141efb09adf7a297c36dba6872f5e428aa51911f11f20a9883e3dcc4c8ece1be",
+      "camera-critical-final.json": "d135602f33be372cf9f6f2c310df58721e2bd1b9ecb56b12f55cf48aab6e665d",
+      "browser-release-recovery-candidate-v3.json": "9044ed7a1f73bd5409327b589c2b9fcd5e1c35fce5c9199856632764a65425e8",
+      "camera-stream-final.json": "20547478cfb15979e5a2db7690c17f51d3edbc4380c292ec1a85ab37af9e42c3"
+    },
+    "date": "2026-12-02T00:13:16.0658143Z",
+    "focus_exact": 80,
+    "two": "8/8",
+    "wrong_events": 0,
+    "focus_total": 85,
+    "fresh_focus": "11/12",
+    "sandwich": "25/26"
+  }
+}
