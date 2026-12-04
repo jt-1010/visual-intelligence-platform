@@ -55,7 +55,7 @@ def main() -> None:
     if not ckpt_path.exists():
         sys.exit(f"No checkpoint at {ckpt_path}")
 
-    ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
+    ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=True)
     if ckpt["labels"] != labels:
         sys.exit(
             f"Label mismatch: checkpoint has {len(ckpt['labels'])} classes, "
@@ -65,7 +65,13 @@ def main() -> None:
 
     # The same split the model was trained with, so we score only signers it
     # has never seen. Reusing the seed is what makes that reproducible.
-    _, val_idx = split_by_signer(signers, y, args.val_frac, args.seed)
+    training = ckpt.get("training") or {}
+    if training.get("data") and training["data"] != args.data:
+        sys.exit("Dataset differs from the checkpoint's recorded training dataset")
+    holdout = training.get("validation_signers")
+    if not holdout:
+        print("WARNING: legacy checkpoint; split is reconstructed, pretraining exclusion is unverified")
+    _, val_idx = split_by_signer(signers, y, args.val_frac, args.seed, holdout=holdout)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = SignClassifier(len(labels), in_dim=ckpt["in_dim"], frames=ckpt["frames"]).to(device)

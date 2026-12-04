@@ -15,6 +15,8 @@ badly, which is a miserable thing to debug.
 from __future__ import annotations
 
 import json
+import argparse
+import hashlib
 import sys
 from pathlib import Path
 
@@ -30,7 +32,7 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 sys.path.insert(0, str(Path(__file__).parent))
-from config import ARTIFACTS  # noqa: E402
+from config import ARTIFACTS, feature_spec  # noqa: E402
 from model import SignClassifier  # noqa: E402
 
 CHECKPOINT = ARTIFACTS / "sign_classifier.pt"
@@ -38,10 +40,16 @@ ONNX_PATH = ARTIFACTS / "sign_classifier.onnx"
 
 
 def main() -> None:
-    if not CHECKPOINT.exists():
-        sys.exit(f"No checkpoint at {CHECKPOINT}. Run ml/asl/train.py first.")
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--checkpoint", type=Path, default=CHECKPOINT)
+    ap.add_argument("--output-dir", type=Path, default=ARTIFACTS)
+    args = ap.parse_args()
+    if not args.checkpoint.exists():
+        sys.exit(f"No checkpoint at {args.checkpoint}. Run ml/asl/train.py first.")
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    onnx_path = args.output_dir / "sign_classifier.onnx"
 
-    ckpt = torch.load(CHECKPOINT, map_location="cpu", weights_only=False)
+    ckpt = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
     labels = ckpt["labels"]
     in_dim, frames = ckpt["in_dim"], ckpt["frames"]
 
@@ -55,7 +63,7 @@ def main() -> None:
     torch.onnx.export(
         model,
         dummy,
-        str(ONNX_PATH),
+        str(onnx_path),
         input_names=["landmarks"],
         output_names=["logits"],
         dynamic_axes={"landmarks": {0: "batch"}, "logits": {0: "batch"}},
@@ -68,20 +76,19 @@ def main() -> None:
         dynamo=False,
     )
 
-    with (ARTIFACTS / "labels.json").open("w", encoding="utf-8") as f:
+    with (args.output_dir / "labels.json").open("w", encoding="utf-8") as f:
         json.dump(labels, f, indent=2)
 
-    size_mb = ONNX_PATH.stat().st_size / 1e6
-    print(f"Wrote {ONNX_PATH} ({size_mb:.1f} MB, {len(labels)} classes)")
+    size_mb = onnx_path.stat().st_size / 1e6
+    print(f"Wrote {onnx_path} ({size_mb:.1f} MB, {len(labels)} classes)")
 
     # --- verify the export actually computes the same thing ---
     try:
         import onnxruntime as ort
     except ImportError:
-        print("onnxruntime not installed; skipping numerical check.")
-        return
+        sys.exit("onnxruntime is required to verify an export before use")
 
-    session = ort.InferenceSession(str(ONNX_PATH), providers=["CPUExecutionProvider"])
+    session = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
     rng = np.random.default_rng(0)
     worst = 0.0
 
@@ -106,6 +113,11 @@ def main() -> None:
     if worst > 1e-4:
         sys.exit("Export does not match PyTorch. Do not ship this model.")
     print("Export verified across batch sizes.")
+    manifest = {"model_sha256": hashlib.sha256(onnx_path.read_bytes()).hexdigest(),
+                "labels": labels, "feature_spec": feature_spec(),
+                "checkpoint": args.checkpoint.name,
+                "training": ckpt.get("training"), "max_export_error": worst}
+    (args.output_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print("\nRestart services/ml and it will load the model automatically.")
 
 

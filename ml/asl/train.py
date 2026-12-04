@@ -201,10 +201,15 @@ def augment(batch: torch.Tensor) -> torch.Tensor:
     batch = batch + torch.randn(b, 1, 1, device=batch.device) * 0.02
     # Global scale: bigger or smaller signing.
     batch = batch * (1 + torch.randn(b, 1, 1, device=batch.device) * 0.05)
-    # Frame dropout: tracking blinks. Zeroing matches what the browser sends
-    # when a hand is not detected, so the model sees the real failure mode.
+    # A repeated frame matches a stalled camera; normalized zero vectors do not.
     mask = (torch.rand(b, batch.shape[1], 1, device=batch.device) > 0.05).float()
-    return batch * mask
+    previous = torch.cat((batch[:, :1], batch[:, :-1]), dim=1)
+    return torch.where(mask.bool(), batch, previous)
+
+
+def make_optimizer(model: nn.Module, lr: float):
+    # Include frozen parameters so unfreezing actually lets the optimizer update them.
+    return torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.01)
 
 
 def run(args) -> None:
@@ -235,9 +240,7 @@ def run(args) -> None:
         if args.freeze_epochs > 0:
             set_backbone_trainable(model, False)
             print(f"  backbone frozen for the first {args.freeze_epochs} epochs")
-    opt = torch.optim.AdamW(
-        [p for p in model.parameters() if p.requires_grad], lr=args.lr, weight_decay=0.01
-    )
+    opt = make_optimizer(model, args.lr)
     sched = torch.optim.lr_scheduler.OneCycleLR(
         opt, max_lr=args.lr, total_steps=args.epochs * max(1, len(train_dl)), pct_start=0.2
     )
@@ -254,6 +257,10 @@ def run(args) -> None:
             print(f"  epoch {epoch}: backbone unfrozen")
 
         model.train()
+        if args.init_from and epoch <= args.freeze_epochs:
+            for name, child in model.named_children():
+                if name != "head":
+                    child.eval()
         total_loss = 0.0
         for xb, yb in train_dl:
             xb, yb = xb.to(device), yb.to(device)
@@ -292,15 +299,26 @@ def run(args) -> None:
                 print(f"  early stop at epoch {epoch} (no improvement for {args.patience})")
                 break
 
-    print(f"\nBEST signer-independent top-1: {best:.3f}")
+    print(f"\nBEST validation top-1: {best:.3f}")
 
     if best_state is not None:
         model.load_state_dict(best_state)
     torch.save({"state_dict": model.state_dict(), "labels": labels,
-                "in_dim": X.shape[2], "frames": X.shape[1]},
+                "in_dim": X.shape[2], "frames": X.shape[1],
+                "training": {
+                    "data": args.data, "seed": args.seed, "validation_fraction": args.val_frac,
+                    "merge_variants": args.merge_variants,
+                    "train_signers": np.unique(signers[train_idx]).tolist(),
+                    "validation_signers": np.unique(signers[val_idx]).tolist(),
+                    "initialization": Path(args.init_from).name if args.init_from else "from_scratch",
+                    "pretraining_provenance": "unverified legacy initialization" if args.init_from else "not applicable",
+                    "freeze_epochs": args.freeze_epochs, "epochs_completed": epoch,
+                    "best_validation_accuracy": best,
+                }},
                ARTIFACTS / f"{args.out}.pt")
-    with (ARTIFACTS / "labels.json").open("w", encoding="utf-8") as f:
-        json.dump(labels, f, indent=2)
+    if args.out == "sign_classifier":
+        with (ARTIFACTS / "labels.json").open("w", encoding="utf-8") as f:
+            json.dump(labels, f, indent=2)
     print(f"Wrote {ARTIFACTS / (args.out + '.pt')}")
     print("Next: python ml/asl/export.py")
 

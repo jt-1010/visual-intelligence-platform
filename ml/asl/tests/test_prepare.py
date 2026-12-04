@@ -24,7 +24,8 @@ sys.path.insert(0, str(ML_ASL))
 sys.path.insert(0, str(REPO / "services" / "ml"))
 
 from config import feature_length, frames, pose_indices  # noqa: E402
-from prepare import N_HAND_POINTS, gislr_clip_to_array  # noqa: E402
+from prepare import N_HAND_POINTS, gislr_clip_to_array, order_hands  # noqa: E402
+from types import SimpleNamespace
 
 pd = pytest.importorskip("pandas")
 
@@ -152,3 +153,21 @@ def test_resample_reaches_the_configured_frame_count(tmp_path):
         seq = gislr_clip_to_array(synthetic_clip(tmp_path, n_frames=n))
         assert seq is not None
         assert resample(seq, frames()).shape == (frames(), feature_length())
+
+
+@pytest.mark.parametrize("label", ["Left", "Right"])
+def test_duplicate_handedness_never_discards_a_detected_hand(label):
+    categories = [[SimpleNamespace(category_name=label, score=0.6)],
+                  [SimpleNamespace(category_name=label, score=0.95)]]
+    left, right = order_hands(["weak", "strong"], categories)
+    assert (left, right) == (("strong", "weak") if label == "Left" else ("weak", "strong"))
+
+
+def test_unique_handedness_preserves_the_existing_training_layout():
+    categories = [[SimpleNamespace(category_name="Right", score=0.9)],
+                  [SimpleNamespace(category_name="Left", score=0.8)]]
+    assert order_hands(["right", "left"], categories) == ("left", "right")
+
+
+def test_absent_handedness_preserves_both_detections():
+    assert order_hands(["first", "second"], []) == ("first", "second")

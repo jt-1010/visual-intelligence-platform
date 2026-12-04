@@ -38,6 +38,8 @@ def make_frame(t: int, moving: bool) -> list[float]:
 
     pts[N_HAND + POSE_NAMES.index("left_wrist")] = [x, y, 0.0]
     pts[N_HAND + POSE_NAMES.index("right_wrist")] = [1.0 - x, y, 0.0]
+    pts[:21] = [x, y, 0.0]
+    pts[21:42] = [1.0 - x, y, 0.0]
     return pts.reshape(-1).tolist()
 
 
@@ -60,36 +62,33 @@ def test_moving_hands_produce_candidates():
     assert got[0]["motion"] > spec()["segmentation"]["motion_gate_threshold"]
 
 
-def test_same_sign_can_repeat_without_rest_after_cooldown():
-    """Tracking jitter must not latch a label forever, even with moving wrists."""
+def test_same_sign_stays_latched_while_hands_keep_moving():
+    """A timeout cannot distinguish a new sign from a held, jittering sign."""
     seg = SignSegmenter()
     emitted_at = []
     for t in range(180):
         if seg.push(make_frame(t, moving=True)) is not None:
-            if seg.accept("BURGER", 0.95):
+            if seg.accept("BURGER", 0.95, 0.3):
                 emitted_at.append(t)
 
-    assert len(emitted_at) >= 2, "the same sign must recover without resting hands"
-    assert all(
-        later - earlier > seg.debounce_frames * 2
-        for earlier, later in zip(emitted_at, emitted_at[1:])
-    ), "overlapping windows must stay suppressed during the cooldown"
+    # A short sign is checked before 32 camera frames, still requiring three votes.
+    assert emitted_at == [11]
 
 
-def test_cooldown_expires_only_after_twice_debounce_frames():
+def test_elapsed_time_alone_does_not_release_the_latch():
     seg = SignSegmenter()
     for _ in range(seg.stability_windows):
-        seg.accept("BURGER", 0.95)
+        seg.accept("BURGER", 0.95, 0.3)
     assert seg.last_label == "BURGER"
 
     for t in range(seg.debounce_frames * 2):
         seg.push(make_frame(t, moving=True))
         assert seg.last_label == "BURGER"
-        assert not seg.accept("BURGER", 0.95)
+        assert not seg.accept("BURGER", 0.95, 0.3)
 
     seg.push(make_frame(seg.debounce_frames * 2, moving=True))
-    assert seg.last_label is None
-    assert seg.accept("BURGER", 0.95)
+    assert seg.last_label == "BURGER"
+    assert not seg.accept("BURGER", 0.95, 0.3)
 
 
 def test_a_different_sign_is_emitted_immediately():
@@ -99,7 +98,7 @@ def test_a_different_sign_is_emitted_immediately():
     for t in range(120):
         if seg.push(make_frame(t, moving=True)) is not None:
             label = "BURGER" if t < 60 else "FRIES"
-            if seg.accept(label, 0.95):
+            if seg.accept(label, 0.95, 0.3):
                 emitted.append(label)
 
     assert emitted == ["BURGER", "FRIES"]
@@ -116,9 +115,9 @@ def test_low_confidence_is_rejected():
     threshold = spec()["segmentation"]["confidence_threshold"]
 
     for _ in range(seg.stability_windows + 2):
-        assert not seg.accept("BURGER", threshold - 0.01), "unsure readings never emit"
+        assert not seg.accept("BURGER", threshold - 0.01, 0.3), "unsure readings never emit"
 
-    emitted = [seg.accept("BURGER", threshold + 0.01) for _ in range(seg.stability_windows)]
+    emitted = [seg.accept("BURGER", threshold + 0.01, 0.3) for _ in range(seg.stability_windows)]
     assert emitted[-1] is True, "a reading held for stability_windows is believed"
     assert emitted[:-1] == [False] * (seg.stability_windows - 1), "and not before"
 
@@ -134,7 +133,7 @@ def test_a_sign_passed_through_on_the_way_in_is_not_emitted():
 
     def feed(label: str, windows: int) -> None:
         for _ in range(windows):
-            if seg.accept(label, 0.95):
+            if seg.accept(label, 0.95, 0.3):
                 emitted.append(label)
 
     feed("SPICY", 2)   # travelling into the handshape
@@ -149,7 +148,7 @@ def test_a_flicker_does_not_break_a_held_sign():
     seg = SignSegmenter()
     emitted = []
     for label in ["FOUR"] * 5 + ["SPICY"] + ["FOUR"] * 5:
-        if seg.accept(label, 0.95):
+        if seg.accept(label, 0.95, 0.3):
             emitted.append(label)
 
     assert emitted == ["FOUR"], f"got {emitted}"
@@ -163,7 +162,7 @@ def test_returning_to_rest_clears_the_debounce():
         n = 0
         for t in range(frames):
             if seg.push(make_frame(t, moving=moving)) is not None:
-                if seg.accept("MORE", 0.95):
+                if seg.accept("MORE", 0.95, 0.3):
                     n += 1
         return n
 
@@ -175,28 +174,29 @@ def test_returning_to_rest_clears_the_debounce():
     assert second >= 1, "a rest between two identical signs must reset the debounce"
 
 
-def test_low_confidence_breaks_candidate_stability():
+def test_two_low_confidence_windows_break_candidate_stability():
     seg = SignSegmenter()
     for _ in range(seg.stability_windows - 1):
-        assert not seg.accept("BURGER", 0.95)
-    assert not seg.accept("BURGER", seg.confidence_threshold - 0.01)
+        assert not seg.accept("BURGER", 0.95, 0.3)
+    for _ in range(2):
+        assert not seg.accept("BURGER", seg.confidence_threshold - 0.01, 0.3)
     for _ in range(seg.stability_windows - 1):
-        assert not seg.accept("BURGER", 0.95)
-    assert seg.accept("BURGER", 0.95)
+        assert not seg.accept("BURGER", 0.95, 0.3)
+    assert seg.accept("BURGER", 0.95, 0.3)
 
 
 def test_single_window_stability_setting():
     seg = SignSegmenter()
     seg.stability_windows = 1
-    assert seg.accept("BURGER", 0.95)
-    assert not seg.accept("BURGER", 0.95)
+    assert seg.accept("BURGER", 0.95, 0.3)
+    assert not seg.accept("BURGER", 0.95, 0.3)
 
 
 def test_reset_clears_all_state_and_allows_same_sign():
     seg = SignSegmenter()
     for t in range(40):
         if seg.push(make_frame(t, moving=True)) is not None:
-            seg.accept("BURGER", 0.95)
+            seg.accept("BURGER", 0.95, 0.3)
     assert seg.last_label == "BURGER"
     seg.quiet_windows = 1
 
@@ -210,5 +210,5 @@ def test_reset_clears_all_state_and_allows_same_sign():
     assert seg.candidate_windows == 0
     assert seg.quiet_windows == 0
     for _ in range(seg.stability_windows - 1):
-        assert not seg.accept("BURGER", 0.95)
-    assert seg.accept("BURGER", 0.95)
+        assert not seg.accept("BURGER", 0.95, 0.3)
+    assert seg.accept("BURGER", 0.95, 0.3)

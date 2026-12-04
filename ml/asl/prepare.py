@@ -39,6 +39,7 @@ from config import (
     PREPARED,
     REPO,
     feature_length,
+    feature_spec,
     frames,
     pose_indices,
 )
@@ -211,6 +212,27 @@ def video_to_array(video_path: Path, extractor) -> np.ndarray | None:
     return np.stack(out).astype(np.float32)
 
 
+def order_hands(landmarks, handedness):
+    """Preserve both hands when handedness labels collide, matching the browser."""
+    def category(index):
+        return handedness[index][0] if index < len(handedness) and handedness[index] else None
+
+    indices = sorted(range(len(landmarks)), key=lambda i: getattr(category(i), "score", 0), reverse=True)
+    left = right = None
+    for index in indices:
+        points = landmarks[index]
+        label = getattr(category(index), "category_name", None)
+        if label == "Left" and left is None:
+            left = points
+        elif label == "Right" and right is None:
+            right = points
+        elif left is None:
+            left = points
+        elif right is None:
+            right = points
+    return left, right
+
+
 def make_extractor():
     """MediaPipe hands + pose, emitting our 153-value vector.
 
@@ -237,6 +259,8 @@ def make_extractor():
             base_options=mp_python.BaseOptions(model_asset_path=str(hand_model)),
             running_mode=vision.RunningMode.VIDEO,
             num_hands=2,
+            min_hand_detection_confidence=feature_spec()["landmark_detection"]["hand_detection_confidence"],
+            min_hand_presence_confidence=feature_spec()["landmark_detection"]["hand_presence_confidence"],
         )
     )
     pose = vision.PoseLandmarker.create_from_options(
@@ -267,22 +291,9 @@ def make_extractor():
         if not p_res.pose_landmarks:
             return None
 
-        left, right = list(empty_hand), list(empty_hand)
-        for i, lm in enumerate(h_res.hand_landmarks or []):
-            flat = [c for p in lm[:N_HAND_POINTS] for c in (p.x, p.y, p.z)]
-            # Handedness label verbatim, matching the browser, which also does
-            # not correct for the mirrored preview.
-            label = None
-            if h_res.handedness and i < len(h_res.handedness):
-                label = h_res.handedness[i][0].category_name
-            if label == "Left":
-                left = flat
-            elif label == "Right":
-                right = flat
-            elif left == empty_hand:
-                left = flat
-            else:
-                right = flat
+        left_lm, right_lm = order_hands(h_res.hand_landmarks or [], h_res.handedness or [])
+        left = [c for p in left_lm[:N_HAND_POINTS] for c in (p.x, p.y, p.z)] if left_lm else list(empty_hand)
+        right = [c for p in right_lm[:N_HAND_POINTS] for c in (p.x, p.y, p.z)] if right_lm else list(empty_hand)
 
         pl = p_res.pose_landmarks[0]
         body = [c for i in poses for c in (pl[i].x, pl[i].y, pl[i].z)]
