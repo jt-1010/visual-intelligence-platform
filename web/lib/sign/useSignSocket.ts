@@ -1,18 +1,16 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  parseSignMessage,
+  type SignEvent as ProtocolSignEvent,
+  type SignFeedback,
+} from './protocol';
 
-export type SignEvent = {
-  type: 'sign';
-  label: string;
-  confidence: number;
-  motion: number;
-  latencyMs: number;
-  model: string;
-};
+export type SignEvent = ProtocolSignEvent;
 
 export type SignStatus = {
-  /** Which predictor the service loaded: "onnx", "stub", or "none". */
+  /** Which predictor the service loaded: "onnx", "onnx+application", "stub", or "none". */
   model: string;
   /** False until a real model is trained. The UI must not imply otherwise. */
   ready: boolean;
@@ -20,6 +18,7 @@ export type SignStatus = {
   labels: string[];
   /** Confidence a sign needs before it is sent on. */
   threshold: number;
+  vocabulary?: string[];
 };
 
 /** One of the model's best guesses for a sign it was not confident about. */
@@ -40,17 +39,8 @@ const WS_URL =
 /**
  * Streams landmark frames to the recognition service.
  *
- * Two things this deliberately does NOT do:
- *
- * - It does not queue. If the socket is congested we drop the frame instead of
- *   buffering it. A sign recognised from three-second-old landmarks is worse
- *   than no recognition -- the person has already moved on, and stale
- *   predictions are how a terminal starts arguing with someone about an item they
- *   signed ten seconds ago.
- *
- * - It does not retry forever silently. The UI needs to be able to say the
- *   recogniser is offline, because "signing does nothing" with no explanation
- *   is the worst possible experience for the exact user this is built for.
+ * Drops congested frames instead of queuing stale landmarks, and keeps status /
+ * feedback visible so signing never appears silently dead.
  */
 export function useSignSocket(
   onSign: (e: SignEvent) => void,
@@ -59,8 +49,14 @@ export function useSignSocket(
 ) {
   const [connected, setConnected] = useState(false);
   const [droppedFrames, setDroppedFrames] = useState(0);
-  const [status, setStatus] = useState<SignStatus>({ model: 'unknown', ready: false, labels: [], threshold: 0 });
+  const [status, setStatus] = useState<SignStatus>({
+    model: 'unknown',
+    ready: false,
+    labels: [],
+    threshold: 0,
+  });
   const [debugWindow, setDebugWindow] = useState<SignDebugWindow | null>(null);
+  const [feedback, setFeedback] = useState<SignFeedback | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
   const onSignRef = useRef(onSign);
   const onGuessRef = useRef(onGuess);
@@ -76,49 +72,87 @@ export function useSignSocket(
   useEffect(() => {
     debugRef.current = debug;
     const ws = socketRef.current;
-    if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'debug', on: debug }));
+    if (ws?.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: 'debug', on: debug }));
+    }
   }, [debug]);
 
   useEffect(() => {
-    // Scoped to THIS effect run, not to the component. React StrictMode mounts
-    // effects twice in development (mount, clean up, mount again) and a ref
-    // would survive that cleanup -- leaving the flag stuck true so the second
-    // mount never reconnects, and the terminal reports the recogniser offline
-    // while it is running perfectly.
     let cancelled = false;
     let reconnectTimer: ReturnType<typeof setTimeout>;
 
     const connect = () => {
       if (cancelled) return;
+      let ready = false;
 
       const ws = new WebSocket(WS_URL);
       socketRef.current = ws;
 
       ws.onopen = () => {
+        if (cancelled) return;
         setConnected(true);
         retryRef.current = 0;
+        ws.send(JSON.stringify({ type: 'configure', feedback: true }));
         if (debugRef.current) ws.send(JSON.stringify({ type: 'debug', on: true }));
       };
 
       ws.onmessage = (ev) => {
+        if (cancelled) return;
+        const parsed = parseSignMessage(ev.data);
+        if (parsed?.type === 'sign' && ready) {
+          onSignRef.current(parsed);
+          return;
+        }
+        if (parsed?.type === 'status') {
+          ready = parsed.ready;
+          setStatus({
+            model: parsed.model,
+            ready,
+            labels: parsed.vocabulary ?? [],
+            threshold: 0,
+            vocabulary: parsed.vocabulary,
+          });
+          return;
+        }
+        if (parsed?.type === 'feedback' && ready) {
+          setFeedback(parsed);
+          return;
+        }
+        if (parsed?.type === 'error') {
+          console.warn('[sign] service error:', parsed.message);
+          return;
+        }
         try {
-          const data = JSON.parse(ev.data);
-          if (data.type === 'sign') onSignRef.current(data as SignEvent);
-          else if (data.type === 'guess') onGuessRef.current?.(data.options as SignGuess[]);
-          else if (data.type === 'debug')
-            setDebugWindow({ probs: data.probs, motion: data.motion, accepted: data.accepted, at: performance.now() });
-          else if (data.type === 'status')
-            setStatus({ model: data.model, ready: data.ready, labels: data.labels ?? [], threshold: data.threshold ?? 0 });
-          else if (data.type === 'error') console.warn('[sign] service error:', data.message);
+          const raw = JSON.parse(ev.data);
+          if (raw?.type === 'guess' && Array.isArray(raw.options)) {
+            onGuessRef.current?.(raw.options as SignGuess[]);
+          } else if (raw?.type === 'debug' && Array.isArray(raw.probs)) {
+            setDebugWindow({
+              probs: raw.probs,
+              motion: raw.motion,
+              accepted: Boolean(raw.accepted),
+              at: performance.now(),
+            });
+          } else if (raw?.type === 'status') {
+            ready = Boolean(raw.ready);
+            setStatus({
+              model: String(raw.model ?? 'unknown'),
+              ready,
+              labels: Array.isArray(raw.labels) ? raw.labels : (Array.isArray(raw.vocabulary) ? raw.vocabulary : []),
+              threshold: typeof raw.threshold === 'number' ? raw.threshold : 0,
+              vocabulary: Array.isArray(raw.vocabulary) ? raw.vocabulary : undefined,
+            });
+          }
         } catch {
           console.warn('[sign] unparseable message', ev.data);
         }
       };
 
       ws.onclose = () => {
-        setConnected(false);
         if (cancelled) return;
-        // Back off to 5s. The service is often just not started yet in dev.
+        setConnected(false);
+        setStatus({ model: 'unknown', ready: false, labels: [], threshold: 0 });
+        setFeedback(null);
         const delay = Math.min(5000, 500 * 2 ** retryRef.current++);
         reconnectTimer = setTimeout(connect, delay);
       };
@@ -135,21 +169,27 @@ export function useSignSocket(
     };
   }, []);
 
-  const send = useCallback((lm: number[]) => {
-    const ws = socketRef.current;
-    if (ws?.readyState !== WebSocket.OPEN) return;
+  const send = useCallback(
+    (
+      lm: number[],
+      timestampMs?: number,
+      tracking?: { handsDetected: number; handednessCollisions: number; poseMs?: number; handMs?: number },
+    ) => {
+      const ws = socketRef.current;
+      if (ws?.readyState !== WebSocket.OPEN) return;
 
-    // ~600 bytes/frame at 30fps is nothing, but if the socket is genuinely
-    // backed up, skipping is the correct response.
-    if (ws.bufferedAmount > 32_000) {
-      setDroppedFrames((n) => n + 1);
-      return;
-    }
+      if (ws.bufferedAmount > 32_000) {
+        setDroppedFrames((n) => n + 1);
+        return;
+      }
 
-    ws.send(JSON.stringify({ lm }));
-  }, []);
+      ws.send(JSON.stringify({ lm, timestampMs, tracking }));
+    },
+    [],
+  );
 
   const reset = useCallback(() => {
+    setFeedback(null);
     const ws = socketRef.current;
     if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'reset' }));
   }, []);
@@ -160,5 +200,5 @@ export function useSignSocket(
     if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'guess_reset', picked }));
   }, []);
 
-  return { connected, send, reset, resetGuess, droppedFrames, status, debugWindow };
+  return { connected, send, reset, resetGuess, droppedFrames, status, debugWindow, feedback };
 }

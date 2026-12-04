@@ -43,6 +43,46 @@ export function formatMoney(cents: number): string {
 
 export type MenuMatch = MenuItem & { score: number };
 
+/** Signed NO/MORE pages through real dishes, including names outside the model vocabulary. */
+export async function menuPage(query = 'menu', after = '') {
+  const db = await getDb();
+  const categories: Record<string, string> = {
+    burger: 'burgers', hamburger: 'burgers', chicken: 'chicken', salad: 'salads', drink: 'drinks',
+  };
+  const all = await db.select().from(menuItems).where(eq(menuItems.available, true));
+  let matches: MenuMatch[];
+  if (query === 'menu') matches = all.map((item) => ({ ...item, score: 100 }));
+  else if (categories[query]) matches = all.filter((item) => item.category === categories[query]).map((item) => ({ ...item, score: 100 }));
+  else matches = (await searchMenu(query, 500)).filter((item) => item.score >= 40);
+  matches.sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
+  const next = after ? matches.findIndex((item) => item.name === after) + 1 : 0;
+  const offset = next >= matches.length ? 0 : next;
+  return { kind: 'choose' as const, query, qty: 1, options: matches.slice(offset, offset + 4), totalMatches: matches.length };
+}
+
+export async function removeCartLine(sessionId: string, lineId: number): Promise<CartView> {
+  const cart = await getCart(sessionId);
+  if (!cart.lines.some((line) => line.lineId === lineId)) throw new Error('Item is not in this cart');
+  await (await getDb()).delete(orderItems).where(eq(orderItems.id, lineId));
+  return getCart(sessionId);
+}
+
+export async function removeIngredient(sessionId: string, ingredient: string, lineId: number) {
+  const db = await getDb();
+  const cart = await getCart(sessionId);
+  const line = cart.lines.find((item) => item.lineId === lineId);
+  if (!line) return { ok: false as const, message: 'Choose an item from your current order first.' };
+  const [item] = await db.select().from(menuItems).where(eq(menuItems.slug, line.slug));
+  const [modifier] = await findModifiers([`no ${ingredient}`]);
+  if (!modifier || (modifier.appliesTo.length && !modifier.appliesTo.includes(item.category))) {
+    return { ok: false as const, message: 'That ingredient change is unavailable for this dish.' };
+  }
+  const updated = line.modifiers.filter((mod) => mod.slug !== modifier.slug && mod.slug !== `add-${ingredient}` && mod.slug !== `extra-${ingredient}`);
+  updated.push({ slug: modifier.slug, name: modifier.name, priceDeltaCents: modifier.priceDeltaCents });
+  await db.update(orderItems).set({ modifiers: updated }).where(eq(orderItems.id, lineId));
+  return { ok: true as const, name: line.name, modifier: modifier.name, cart: await getCart(sessionId) };
+}
+
 /**
  * Rank menu items against a free-text query.
  *
@@ -211,7 +251,8 @@ async function viewOf(cartId: number): Promise<CartView> {
     .select({ oi: orderItems, mi: menuItems })
     .from(orderItems)
     .innerJoin(menuItems, eq(orderItems.menuItemId, menuItems.id))
-    .where(eq(orderItems.orderId, cartId));
+    .where(eq(orderItems.orderId, cartId))
+    .orderBy(orderItems.id);
 
   const lines: CartLine[] = rows.map(({ oi, mi }) => {
     const modTotal = oi.modifiers.reduce((s, m) => s + m.priceDeltaCents, 0);

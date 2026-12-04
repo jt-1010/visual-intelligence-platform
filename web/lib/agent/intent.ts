@@ -87,7 +87,7 @@ const READ_BACK = [
 
 const NUMBER_WORDS: Record<string, number> = {
   a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5,
-  six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11,
 };
 
 /**
@@ -144,6 +144,11 @@ function splitQuantity(segment: string): { qty: number; phrase: string } {
   if (qty !== undefined && qty >= 1 && qty <= 20 && words.length > 1) {
     return { qty, phrase: words.slice(1).join(' ') };
   }
+  const last = words.at(-1)?.toLowerCase().replace(/[.!]+$/, '') ?? '';
+  const trailing = /^\d+$/.test(last) ? Number(last) : NUMBER_WORDS[last];
+  if (trailing !== undefined && trailing >= 1 && trailing <= 20 && words.length > 1) {
+    return { qty: trailing, phrase: words.slice(0, -1).join(' ') };
+  }
   return { qty: 1, phrase: segment.trim() };
 }
 
@@ -188,7 +193,10 @@ export async function resolveIntent(rawText: string, { signed = false } = {}): P
   const text = rawText.trim();
   if (!text) return { kind: 'none' };
 
-  const lower = text.toLowerCase();
+  const original = text.toLowerCase();
+  if (["i'm done", 'im done'].includes(original)) return { kind: 'readback' };
+  const lower = original.replace(/(?:^|\s)(?:finish|done|thank[- ]?you|that-all)[.!]*$/, '').trim();
+  if (!lower) return { kind: 'readback' };
 
   /*
     Starting over is destructive, so it is done rather than described. Asked to

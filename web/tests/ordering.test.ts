@@ -477,9 +477,10 @@ describe('deterministic intent', () => {
   });
 
   it('does not confirm qualified, negative, or questioning responses', async () => {
-    for (const text of ['yes but remove the fries', 'do not confirm', 'is that correct?', 'yes?', 'no thanks']) {
+    for (const text of ['yes but remove the fries', 'do not confirm', 'is that correct?', 'yes?']) {
       assert.equal((await resolveIntent(text)).kind, 'none', text);
     }
+    assert.equal((await resolveIntent('no thanks')).kind, 'readback', 'no thanks');
   });
   it('ignores filler glosses around food names', async () => {
     for (const food of ['sandwich', 'hamburger', fixtures.burger.name]) {
@@ -502,10 +503,15 @@ describe('deterministic intent', () => {
   });
 
   it('asks about an ambiguous food in an adjacent gloss sequence', async () => {
-    assert.deepEqual(
-      await resolveIntent('money sandwich hamburger'),
-      await resolveIntent('sandwich'),
-    );
+    const seq = await resolveIntent('money sandwich hamburger');
+    const bare = await resolveIntent('sandwich');
+    assert.equal(seq.kind, 'choose');
+    assert.equal(bare.kind, 'choose');
+    if (seq.kind !== 'choose' || bare.kind !== 'choose') return;
+    assert.equal(seq.query, bare.query);
+    assert.deepEqual(seq.options, bare.options);
+    assert.equal(seq.alsoAdd.length, 1);
+    assert.equal(seq.alsoAdd[0].item.slug, 'hamburger');
   });
 
   /**
@@ -555,13 +561,12 @@ describe('deterministic intent', () => {
     assert.equal(intent.items.length, 1);
   });
 
-  it('hands removals, questions and chatter to the model', async () => {
+  it('hands chatter to the model and resolves deterministic removals, quantity edits, and menu queries', async () => {
+    assert.deepEqual(await resolveIntent('remove the fries'), { kind: 'remove', query: 'fries' });
+    assert.deepEqual(await resolveIntent('what do you have'), { kind: 'ask', topic: 'list', query: '' });
+    assert.deepEqual(await resolveIntent('actually make that one burger'), { kind: 'set', query: 'burger', qty: 1 });
     for (const text of [
-      'remove the fries',
-      'what do you have',
       'how much is that',
-      'actually make that one burger',
-      'no thanks',
       '',
     ]) {
       assert.equal((await resolveIntent(text)).kind, 'none', `"${text}" must not be auto-handled`);

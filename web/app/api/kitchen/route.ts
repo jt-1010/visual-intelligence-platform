@@ -24,7 +24,16 @@ async function translateNames(names: string[], lang: Lang): Promise<string[] | n
 }
 
 export async function POST(req: Request) {
-  const { sessionId, orderNumber, lang } = (await req.json()) as {
+  let body;
+  try {
+    body = await req.json();
+  } catch {
+    return Response.json({ error: 'Expected a JSON request.' }, { status: 400 });
+  }
+  if (!body || typeof body !== 'object') {
+    return Response.json({ error: 'Invalid request.' }, { status: 400 });
+  }
+  const { sessionId, orderNumber, lang } = body as {
     sessionId?: unknown;
     orderNumber?: unknown;
     lang?: unknown;

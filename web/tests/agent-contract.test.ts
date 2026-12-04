@@ -1,20 +1,33 @@
-import { describe, it } from 'node:test';
+import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { buildTools } from '../lib/agent/tools';
 import { resolveIntent } from '../lib/agent/intent';
 import { getCart } from '../lib/agent/cart';
+import { seed } from '../lib/db/seed';
+import type { Tool, InferToolInput, InferToolOutput } from 'ai';
+
+process.env.PGLITE_DATA_DIR = 'memory';
+before(async () => { await seed(); });
+
+async function execute<T extends Tool>(tool: T, input: InferToolInput<T>): Promise<InferToolOutput<T>> {
+  assert.ok(tool.execute);
+  const result = await tool.execute(input, { toolCallId: 'contract-test', messages: [], context: {} });
+  assert.ok(!result || typeof result !== 'object' || !(Symbol.asyncIterator in result));
+  return result as InferToolOutput<T>;
+}
 
 describe('agent tool contracts & execution', () => {
   it('search_menu returns schema-conforming items with preformatted prices', async () => {
     const sessionId = randomUUID();
     const tools = buildTools(sessionId);
 
-    const res = await (tools.search_menu as any).execute({ query: 'burger' });
+    const res = await execute(tools.search_menu, { query: 'burger' });
 
     assert.equal(typeof res.count, 'number');
     assert.ok(res.count > 0, 'Expected matches for burger');
     assert.ok(Array.isArray(res.items));
+    assert.ok(res.items);
 
     const first = res.items[0];
     assert.equal(typeof first.slug, 'string');
@@ -29,7 +42,7 @@ describe('agent tool contracts & execution', () => {
     const tools = buildTools(sessionId);
 
     // "drink" matches multiple beverages in the DB
-    const res = await (tools.add_to_cart as any).execute({
+    const res = await execute(tools.add_to_cart, {
       item: 'drink',
       quantity: 1,
       modifiers: [],
@@ -38,6 +51,7 @@ describe('agent tool contracts & execution', () => {
     assert.equal(res.added, false);
     assert.equal(res.needsChoice, true);
     assert.ok(Array.isArray(res.options));
+    assert.ok(res.options);
     assert.ok(res.options.length > 1);
 
     // Verify cart was not modified on ambiguous queries
@@ -49,13 +63,14 @@ describe('agent tool contracts & execution', () => {
     const sessionId = randomUUID();
     const tools = buildTools(sessionId);
 
-    const res = await (tools.add_to_cart as any).execute({
+    const res = await execute(tools.add_to_cart, {
       item: 'Big Mac',
       quantity: 2,
       modifiers: ['no onion'],
     });
 
     assert.equal(res.added, true);
+    assert.ok(res.item);
     assert.equal(res.item.quantity, 2);
     assert.ok(res.item.name.toLowerCase().includes('big mac'));
     assert.ok(Array.isArray(res.item.modifiers));
@@ -72,16 +87,17 @@ describe('agent tool contracts & execution', () => {
     const tools = buildTools(sessionId);
 
     // Add an item using the known exact name
-    const addRes = await (tools.add_to_cart as any).execute({
+    const addRes = await execute(tools.add_to_cart, {
       item: 'Big Mac',
       quantity: 1,
       modifiers: [],
     });
     assert.equal(addRes.added, true);
 
-    const res = await (tools.confirm_order as any).execute({});
+    const res = await execute(tools.confirm_order, {});
     assert.equal(res.confirmed, true);
     assert.equal(typeof res.orderNumber, 'number');
+    assert.ok(res.orderNumber);
     assert.ok(res.orderNumber > 0);
   });
 });

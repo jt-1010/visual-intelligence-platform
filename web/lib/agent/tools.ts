@@ -23,7 +23,7 @@ import { inArray } from 'drizzle-orm';
  * The cents field is what the UI and the tests actually assert on.
  */
 
-export function buildTools(sessionId: string): ToolSet {
+export function buildTools(sessionId: string) {
   return {
     search_menu: tool({
       description:
@@ -115,6 +115,7 @@ export function buildTools(sessionId: string): ToolSet {
         return {
           added: true,
           item: {
+            lineId: result.added.lineId,
             name: result.added.name,
             quantity: result.added.qty,
             unitPrice: formatMoney(result.added.unitPriceCents),
@@ -224,5 +225,5 @@ export function buildTools(sessionId: string): ToolSet {
         return { cleared: true };
       },
     }),
-  };
+  } satisfies ToolSet;
 }

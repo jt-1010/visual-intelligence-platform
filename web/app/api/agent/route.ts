@@ -11,14 +11,17 @@ import {
 import { activeBackend, getModel } from '@/lib/agent/model';
 import { SYSTEM_PROMPT } from '@/lib/agent/prompt';
 import { buildTools } from '@/lib/agent/tools';
-import { resolveIntent, type ResolvedItem } from '@/lib/agent/intent';
+import { type ResolvedItem } from '@/lib/agent/intent';
+import { resolveConversation, type ConversationIntent } from '@/lib/agent/conversation';
 import {
   addToCart,
   clearCart,
   confirmOrder,
   formatMoney,
   getCart,
+  removeCartLine,
   removeFromCart,
+  removeIngredient,
   setQuantity,
   type CartView,
   type MenuMatch,
@@ -169,6 +172,7 @@ async function addItems(
       output: {
         added: true,
         item: {
+          lineId: result.added.lineId,
           name: result.added.name,
           quantity: result.added.qty,
           lineTotal: formatMoney(result.added.lineTotalCents),
@@ -188,14 +192,24 @@ async function addItems(
  */
 async function respondDeterministically(
   sessionId: string,
-  intent: Exclude<Awaited<ReturnType<typeof resolveIntent>>, { kind: 'none' }>,
+  intent: Exclude<ConversationIntent, { kind: 'none' }> | { kind: 'greet' },
 ) {
   return createUIMessageStream({
     execute: async ({ writer }) => {
       writer.write({ type: 'start' });
       writer.write({ type: 'start-step' });
 
-      if (intent.kind === 'clear') {
+      if (intent.kind === 'message') {
+        say(writer, intent.text);
+      } else if (intent.kind === 'reject') {
+        for (const lineId of intent.lineIds) await removeCartLine(sessionId, lineId);
+        say(writer, intent.lineIds.length ? 'Removed that interpretation. Sign what you meant, or HELP to see the menu.' : 'Okay. Sign what you want to change, or HELP to see the menu.');
+      } else if (intent.kind === 'ingredient') {
+        const result = await removeIngredient(sessionId, intent.ingredient, intent.lineId);
+        say(writer, result.ok ? `${result.modifier} on ${result.name}. Your total with tax is ${formatMoney(result.cart.totalCents)}.` : result.message);
+      } else if (intent.kind === 'greet') {
+        say(writer, 'Welcome! Sign, speak, type, or choose from the menu. What would you like?');
+      } else if (intent.kind === 'clear') {
         await clearCart(sessionId);
         say(writer, 'Cleared. What would you like?');
       } else if (intent.kind === 'confirm') {
@@ -219,7 +233,7 @@ async function respondDeterministically(
           say(writer, 'There is nothing in your order yet. What would you like?');
         } else {
           const lines = cart.lines.map(
-            (l) => `${l.qty} ${l.name} ${formatMoney(l.lineTotalCents)}`,
+            (l) => `${l.qty} ${l.name}${l.modifiers.length ? ` (${l.modifiers.map((m) => m.name).join(', ')})` : ''} ${formatMoney(l.lineTotalCents)}`,
           );
           say(
             writer,
@@ -293,22 +307,39 @@ async function respondDeterministically(
 
 export async function POST(req: Request) {
   const started = performance.now();
-  const { messages, sessionId } = (await req.json()) as {
+  let body;
+  try {
+    body = await req.json();
+  } catch {
+    return Response.json({ error: 'Expected a JSON request.' }, { status: 400 });
+  }
+  if (!body || typeof body !== 'object') return Response.json({ error: 'Invalid request.' }, { status: 400 });
+  const { messages, sessionId } = body as {
     messages: UIMessage[];
     sessionId?: string;
   };
 
-  if (!sessionId) {
+  if (typeof sessionId !== 'string' || !sessionId.trim()) {
     return Response.json({ error: 'sessionId is required' }, { status: 400 });
+  }
+  if (!Array.isArray(messages) || !messages.every((message) => message && typeof message.role === 'string'
+    && Array.isArray(message.parts) && message.parts.every((part) => part && typeof part.type === 'string'
+      && (part.type !== 'text' || typeof part.text === 'string')))) {
+    return Response.json({ error: 'Invalid conversation messages.' }, { status: 400 });
+  }
+
+  if (/^\[PRESENCE\]/.test(lastUserMessage(messages))) {
+    return createUIMessageStreamResponse({
+      stream: await respondDeterministically(sessionId, { kind: 'greet' }),
+    });
   }
 
   const backend = activeBackend();
 
   // The deterministic path first. If this is a plain order, it is answered from
   // the database and the model is never called -- exact prices, no waiting.
-  const intent = await resolveIntent(lastUserText(messages), {
-    signed: /^\[SIGN\]/.test(lastUserMessage(messages)),
-  });
+  const signing = /^\[SIGN\]/.test(lastUserMessage(messages));
+  const intent = await resolveConversation(sessionId, lastUserText(messages), messages, signing);
   if (intent.kind !== 'none') {
     console.log(`[agent] resolved locally: ${intent.kind} (${Math.round(performance.now() - started)}ms)`);
     return createUIMessageStreamResponse({
@@ -317,6 +348,8 @@ export async function POST(req: Request) {
   }
 
   const result = streamText({
+    maxRetries: 0,
+    abortSignal: AbortSignal.timeout(15_000),
     model: getModel(backend),
     instructions: SYSTEM_PROMPT,
     messages: await convertToModelMessages(messages),
