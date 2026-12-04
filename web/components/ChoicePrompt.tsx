@@ -1,11 +1,20 @@
 'use client';
 
 import type { PendingChoice } from '@/lib/interaction/transcript';
+import type { Lang } from '@/lib/translate/languages';
+import { choiceText } from '@/lib/translate/ui';
+import { useNameTranslations } from '@/lib/translate/useNameTranslations';
 
 type Props = {
   choice: PendingChoice;
   onPick: (optionName: string) => void;
+  /** None of the options: the terminal is told so and asks again. */
+  onNone: () => void;
   disabled: boolean;
+  /** 1-based options the sign model thought it saw, but was unsure of. */
+  suggested?: number[];
+  /** The language the customer picked; the options are shown in it. */
+  lang?: Lang | null;
 };
 
 /**
@@ -25,8 +34,17 @@ type Props = {
  * who has just been told their signing was ambiguous should not have to sign
  * the harder word to recover.
  */
-export function ChoicePrompt({ choice, onPick, disabled }: Props) {
+export function ChoicePrompt({ choice, onPick, onNone, disabled, suggested, lang = null }: Props) {
   const more = choice.totalMatches - choice.options.length;
+  const hinted = new Set(suggested ?? []);
+  const t = choiceText(lang);
+  const hintText = (suggested ?? []).join(lang === 'es' ? ' o ' : lang === 'zh' ? ' 或 ' : ' or ');
+  // The pick still sends the English name: that is what the database knows.
+  const translated = useNameTranslations(
+    choice.options.map((o) => o.name),
+    lang,
+  );
+  const [didBefore, didAfter] = t.didYouSign(hintText);
 
   return (
     <section
@@ -40,9 +58,16 @@ export function ChoicePrompt({ choice, onPick, disabled }: Props) {
         chosen far better than the heading could.
       */}
       <p className="text-[1.0625rem] font-bold text-attention">
-        {choice.quantity > 1 ? `Which one? You asked for ${choice.quantity}.` : 'Which one?'}
-        <span className="ml-2 font-normal text-ink-soft">Sign the number or tap it.</span>
+        {t.whichOne(choice.quantity)}
+        <span className="ml-2 font-normal text-ink-soft">
+          {t.signOrTap} {t.noneHintBefore} <strong className="font-bold text-ink">NO</strong> {t.noneHintAfter}
+        </span>
       </p>
+      {hintText && (
+        <p role="status" className="mt-1.5 text-[1rem] text-ink">
+          {didBefore} <strong className="tnum">{hintText}</strong>{didAfter}
+        </p>
+      )}
 
       <ul className="mt-3 flex flex-wrap gap-2">
         {choice.options.map((option, i) => (
@@ -51,21 +76,41 @@ export function ChoicePrompt({ choice, onPick, disabled }: Props) {
               type="button"
               onClick={() => onPick(option.name)}
               disabled={disabled}
-              className="min-h-12 rounded-control border border-line-strong bg-card px-4 text-left text-[1rem] font-bold text-ink transition hover:border-action hover:bg-action-soft disabled:cursor-not-allowed disabled:opacity-40"
+              className={[
+                'min-h-12 rounded-control border bg-card px-4 text-left text-[1rem] font-bold text-ink transition hover:border-action hover:bg-action-soft disabled:cursor-not-allowed disabled:opacity-40',
+                hinted.has(i + 1) ? 'border-action ring-2 ring-action' : 'border-line-strong',
+              ].join(' ')}
             >
               <span className="tnum mr-2 inline-flex size-7 items-center justify-center rounded-full bg-action text-[0.9375rem] text-on-action">
                 {i + 1}
               </span>
-              {option.name}
+              <span lang={translated[option.name] ? (lang ?? undefined) : undefined}>
+                {translated[option.name] ?? option.name}
+              </span>
               <span className="tnum ml-2 font-normal text-ink-soft">{option.price}</span>
+              {translated[option.name] && (
+                <span lang="en" className="block pl-9 text-[0.8125rem] font-normal text-ink-soft">
+                  {option.name}
+                </span>
+              )}
             </button>
           </li>
         ))}
+        <li>
+          <button
+            type="button"
+            onClick={onNone}
+            disabled={disabled}
+            className="min-h-12 rounded-control border border-line px-4 text-[1rem] text-ink-soft transition hover:border-ink-soft disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {t.noneOfThese} <span className="ml-1 text-[0.875rem]">{t.signNo}</span>
+          </button>
+        </li>
       </ul>
 
       {more > 0 && (
         <p className="mt-2.5 text-[0.9375rem] text-ink-soft">
-          {more} more on the menu. Open Menu to see them all.
+          {t.more(more)}
         </p>
       )}
     </section>

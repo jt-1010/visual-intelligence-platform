@@ -90,7 +90,8 @@ class OnnxPredictor:
         with LABELS_PATH.open() as f:
             self.labels: list[str] = json.load(f)
 
-    def predict(self, window: np.ndarray) -> tuple[str, float]:
+    def probs(self, window: np.ndarray) -> np.ndarray:
+        """Probability of every label, in `self.labels` order."""
         batch = window[None, :, :].astype(np.float32)
         logits = self.session.run(None, {self.input_name: batch})[0][0]
 
@@ -98,8 +99,10 @@ class OnnxPredictor:
         # predictions, which shows up as nan confidence and silently dropped signs.
         z = logits.astype(np.float64)
         e = np.exp(z - z.max())
-        probs = e / e.sum()
+        return e / e.sum()
 
+    def predict(self, window: np.ndarray) -> tuple[str, float]:
+        probs = self.probs(window)
         idx = int(probs.argmax())
         return self.labels[idx], float(probs[idx])
 

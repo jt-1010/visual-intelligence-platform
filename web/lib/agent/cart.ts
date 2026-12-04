@@ -191,9 +191,22 @@ async function getOrCreateCartId(sessionId: string): Promise<number> {
 }
 
 export async function getCart(sessionId: string): Promise<CartView> {
-  const db = await getDb();
-  const cartId = await getOrCreateCartId(sessionId);
+  return viewOf(await getOrCreateCartId(sessionId));
+}
 
+/** A confirmed order of this session, for the kitchen; null if there is none. */
+export async function getConfirmedOrder(sessionId: string, orderId: number): Promise<CartView | null> {
+  const db = await getDb();
+  const [order] = await db
+    .select()
+    .from(orders)
+    .where(and(eq(orders.id, orderId), eq(orders.sessionId, sessionId), eq(orders.status, 'confirmed')))
+    .limit(1);
+  return order ? viewOf(order.id) : null;
+}
+
+async function viewOf(cartId: number): Promise<CartView> {
+  const db = await getDb();
   const rows = await db
     .select({ oi: orderItems, mi: menuItems })
     .from(orderItems)
@@ -337,24 +350,47 @@ export async function addToCart(
   return { ok: true, added, cart };
 }
 
+/** The order line a loose name like "the big macs" refers to. */
+function findLine(cart: CartView, itemQuery: string): CartLine | undefined {
+  const raw = itemQuery.trim().toLowerCase();
+  // "big macs" must find "Big Mac".
+  for (const q of [raw, raw.replace(/\b(\w{3,})s\b/g, '$1')]) {
+    const line =
+      cart.lines.find((l) => l.slug === q) ??
+      cart.lines.find((l) => l.name.toLowerCase() === q) ??
+      cart.lines.find((l) => l.name.toLowerCase().includes(q)) ??
+      cart.lines.find((l) => q.includes(l.name.toLowerCase().split(' ')[0]));
+    if (line) return line;
+  }
+  return undefined;
+}
+
 export async function removeFromCart(
   sessionId: string,
   itemQuery: string,
 ): Promise<{ ok: boolean; removed?: CartLine; cart: CartView }> {
   const db = await getDb();
   const cart = await getCart(sessionId);
-  const q = itemQuery.trim().toLowerCase();
-
-  const line =
-    cart.lines.find((l) => l.slug === q) ??
-    cart.lines.find((l) => l.name.toLowerCase() === q) ??
-    cart.lines.find((l) => l.name.toLowerCase().includes(q)) ??
-    cart.lines.find((l) => q.includes(l.name.toLowerCase().split(' ')[0]));
-
+  const line = findLine(cart, itemQuery);
   if (!line) return { ok: false, cart };
 
   await db.delete(orderItems).where(eq(orderItems.id, line.lineId));
   return { ok: true, removed: line, cart: await getCart(sessionId) };
+}
+
+export async function setQuantity(
+  sessionId: string,
+  itemQuery: string,
+  qty: number,
+): Promise<{ ok: boolean; line?: CartLine; cart: CartView }> {
+  const db = await getDb();
+  const cart = await getCart(sessionId);
+  const line = findLine(cart, itemQuery);
+  if (!line) return { ok: false, cart };
+
+  await db.update(orderItems).set({ qty: Math.floor(qty) }).where(eq(orderItems.id, line.lineId));
+  const updated = await getCart(sessionId);
+  return { ok: true, line: updated.lines.find((l) => l.lineId === line.lineId), cart: updated };
 }
 
 export async function clearCart(sessionId: string): Promise<CartView> {

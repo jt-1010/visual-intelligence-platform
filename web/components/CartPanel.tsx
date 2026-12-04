@@ -3,6 +3,9 @@
 import { formatMoney } from '@/lib/money';
 import { useEffect, useRef } from 'react';
 import type { ConfirmedOrder } from '@/lib/interaction/transcript';
+import type { Lang } from '@/lib/translate/languages';
+import { cartText } from '@/lib/translate/ui';
+import { useNameTranslations } from '@/lib/translate/useNameTranslations';
 
 export type CartLine = {
   lineId: number;
@@ -29,11 +32,17 @@ type Props = {
   busy: boolean;
   confirmedOrder?: ConfirmedOrder | null;
   onNewOrder?: () => void;
-  onSendToKitchen?: () => void;
-  /** Shown on the kitchen button, e.g. "Español"; English when translation is off. */
-  kitchenLanguage?: string;
-  sendingToKitchen?: boolean;
+  /** True once the confirmed order's ticket reached the kitchen. */
+  kitchenSent?: boolean;
+  /** The language the customer picked; the panel and item names are shown in it. */
+  lang?: Lang | null;
 };
+
+type NamedLine = { name: string; modifiers: { name: string }[] };
+
+function namesOf(lines: NamedLine[]): string[] {
+  return [...new Set(lines.flatMap((l) => [l.name, ...l.modifiers.map((m) => m.name)]))];
+}
 
 /**
  * The order, permanently on screen.
@@ -53,11 +62,18 @@ export function CartPanel({
   busy,
   confirmedOrder,
   onNewOrder,
-  onSendToKitchen,
-  kitchenLanguage = 'English',
-  sendingToKitchen = false,
+  kitchenSent = false,
+  lang = null,
 }: Props) {
   const lines = cart?.lines ?? [];
+  const t = cartText(lang);
+  // Prices and quantities are never translated: they come straight from the order.
+  const translated = useNameTranslations(
+    namesOf([...lines, ...(confirmedOrder?.items ?? [])]),
+    lang,
+  );
+  const tr = (name: string) => translated[name] ?? name;
+  const textLang = lang ?? undefined;
   const empty = lines.length === 0;
   const confirmationHeading = useRef<HTMLHeadingElement>(null);
   const confirmedOrderNumber = confirmedOrder?.orderNumber;
@@ -66,7 +82,7 @@ export function CartPanel({
   }, [confirmedOrderNumber]);
 
   if (confirmedOrder) return (
-    <aside aria-label="Order confirmation" className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-panel border border-action/30 bg-card">
+    <aside lang={textLang} aria-label="Order confirmation" className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-panel border border-action/30 bg-card">
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-8">
         <div className="text-center">
           <div className="animate-pop-in mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-action-soft text-action">
@@ -76,53 +92,55 @@ export function CartPanel({
               </svg>
             </div>
           </div>
-          <h2 ref={confirmationHeading} tabIndex={-1} className="text-[2rem] font-bold leading-tight tracking-[-0.03em]">Thanks for ordering!</h2>
-          <p className="tnum mt-4 inline-block rounded-full bg-action-soft px-4 py-1.5 font-bold text-action">Order #{confirmedOrder.orderNumber}</p>
-          <p className="mt-4 text-[1.0625rem] leading-relaxed text-ink-soft">Your food is being prepared right now.</p>
-          <p className="mt-3 inline-block rounded-full bg-sunk px-3 py-1.5 text-sm text-ink-soft">No payment needed for demo</p>
+          <h2 ref={confirmationHeading} tabIndex={-1} className="text-[2rem] font-bold leading-tight tracking-[-0.03em]">{t.thanks}</h2>
+          <p className="tnum mt-4 inline-block rounded-full bg-action-soft px-4 py-1.5 font-bold text-action">{t.orderNumber(confirmedOrder.orderNumber)}</p>
+          <p className="mt-4 text-[1.0625rem] leading-relaxed text-ink-soft">{t.preparing}</p>
+          <p className="mt-3 inline-block rounded-full bg-sunk px-3 py-1.5 text-sm text-ink-soft">{t.noPayment}</p>
         </div>
         <section aria-label="Receipt summary" className="animate-slide-up mt-7 rounded-panel border border-line bg-paper p-5" style={{ animationDelay: '160ms' }}>
-          <h3 className="mb-3 text-sm font-bold uppercase tracking-wider text-ink-soft">Your receipt</h3>
+          <h3 className="mb-3 text-sm font-bold uppercase tracking-wider text-ink-soft">{t.receipt}</h3>
           <ul className="divide-y divide-line">
             {confirmedOrder.items?.map((line, index) => (
               <li key={line.lineId} className="animate-slide-up flex items-start gap-3 py-3" style={{ animationDelay: `${240 + Math.min(index, 8) * 50}ms` }}>
                 <span className="tnum font-bold text-action">{line.qty} ×</span>
-                <span className="min-w-0 flex-1 text-sm font-bold">{line.name}
-                  {line.modifiers.length > 0 && <span className="mt-1 block font-normal text-ink-soft">{line.modifiers.map((m) => m.name).join(', ')}</span>}
+                <span className="min-w-0 flex-1 text-sm font-bold">{tr(line.name)}
+                  {line.modifiers.length > 0 && <span className="mt-1 block font-normal text-ink-soft">{line.modifiers.map((m) => tr(m.name)).join(', ')}</span>}
                 </span>
                 <span className="tnum text-sm font-bold">{formatMoney(line.lineTotalCents)}</span>
               </li>
             ))}
           </ul>
-          <div className="mt-3 flex justify-between border-t border-line pt-4 text-xl font-bold"><span>Total</span><span className="tnum">{confirmedOrder.total}</span></div>
-          <p className="mt-1 text-right text-xs text-ink-soft">Includes tax</p>
+          <div className="mt-3 flex justify-between border-t border-line pt-4 text-xl font-bold"><span>{t.total}</span><span className="tnum">{confirmedOrder.total}</span></div>
+          <p className="mt-1 text-right text-xs text-ink-soft">{t.includesTax}</p>
         </section>
         <p role="status" className="animate-slide-up mt-5 flex items-center justify-center gap-2 text-sm font-bold text-action" style={{ animationDelay: '320ms' }}>
-          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-action" />Sent to kitchen display
+          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-action" />
+          {kitchenSent ? t.sentToKitchen : t.sendingToKitchen}
         </p>
       </div>
       <div className="shrink-0 border-t border-line p-6">
-        <button type="button" onClick={onNewOrder} disabled={busy} className="cart-action min-h-14 w-full rounded-control bg-action px-5 text-lg font-bold text-on-action hover:bg-action-hover disabled:cursor-wait disabled:opacity-60">Start a new order</button>
+        <button type="button" onClick={onNewOrder} disabled={busy} className="cart-action min-h-14 w-full rounded-control bg-action px-5 text-lg font-bold text-on-action hover:bg-action-hover disabled:cursor-wait disabled:opacity-60">{t.newOrder}</button>
       </div>
     </aside>
   );
 
   return (
     <aside
+      lang={textLang}
       aria-label="Your order"
       // flex-1, not h-full: this panel now shares its column with the menu, and
       // h-full resolved to the whole column and squeezed the menu to nothing.
       className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-panel border border-line bg-card"
     >
       <div className="flex items-baseline justify-between border-b border-line px-6 py-5">
-        <h2 className="text-[1.375rem] font-bold tracking-[-0.01em]">Your order</h2>
+        <h2 className="text-[1.375rem] font-bold tracking-[-0.01em]">{t.yourOrder}</h2>
         {!empty && (
           <button
             type="button"
             onClick={onClear}
             className="rounded-control px-2 py-1 text-[0.9375rem] text-ink-soft underline-offset-4 transition hover:text-ink hover:underline"
           >
-            Start over
+            {t.startOver}
           </button>
         )}
       </div>
@@ -130,7 +148,7 @@ export function CartPanel({
       <div aria-live="polite" aria-atomic="false" className="min-h-0 flex-1 overflow-y-auto px-6">
         {empty ? (
           <p className="py-8 text-[1.0625rem] leading-relaxed text-ink-soft">
-            Nothing yet. Tell us what you&rsquo;d like and it will appear here.
+            {t.empty}
           </p>
         ) : (
           <ul className="divide-y divide-line">
@@ -145,11 +163,11 @@ export function CartPanel({
                 <span className="min-w-0 flex-1">
                   <span className="block text-[1.0625rem] font-bold leading-snug">
                     <span className="sr-only">{line.qty} × </span>
-                    {line.name}
+                    {tr(line.name)}
                   </span>
                   {line.modifiers.length > 0 && (
                     <span className="mt-0.5 block text-[0.9375rem] leading-snug text-ink-soft">
-                      {line.modifiers.map((m) => m.name).join(', ')}
+                      {line.modifiers.map((m) => tr(m.name)).join(', ')}
                     </span>
                   )}
                 </span>
@@ -165,15 +183,15 @@ export function CartPanel({
       <div className="border-t border-line px-6 py-5">
         <dl className="space-y-1.5">
           <div className="flex justify-between text-[1rem] text-ink-soft">
-            <dt>Subtotal</dt>
+            <dt>{t.subtotal}</dt>
             <dd className="tnum">{formatMoney(cart?.subtotalCents ?? 0)}</dd>
           </div>
           <div className="flex justify-between text-[1rem] text-ink-soft">
-            <dt>Tax</dt>
+            <dt>{t.tax}</dt>
             <dd className="tnum">{formatMoney(cart?.taxCents ?? 0)}</dd>
           </div>
           <div className="flex items-baseline justify-between pt-2.5 text-[1.75rem] font-bold tracking-[-0.02em]">
-            <dt>Total</dt>
+            <dt>{t.total}</dt>
             <dd className="tnum">{formatMoney(cart?.totalCents ?? 0)}</dd>
           </div>
         </dl>
@@ -184,19 +202,8 @@ export function CartPanel({
           disabled={empty || busy}
           className="cart-action mt-5 min-h-14 w-full rounded-control bg-action px-6 text-[1.125rem] font-bold text-on-action hover:bg-action-hover disabled:cursor-not-allowed disabled:bg-line-strong disabled:text-ink-faint"
         >
-          {empty ? 'Add something first' : 'Confirm order'}
+          {empty ? t.addFirst : t.confirm}
         </button>
-
-        {onSendToKitchen && (
-          <button
-            type="button"
-            onClick={onSendToKitchen}
-            disabled={empty || busy || sendingToKitchen}
-            className="cart-action mt-3 min-h-12 w-full rounded-control border-2 border-sign bg-sign-soft px-6 text-[1.0625rem] font-bold text-sign hover:brightness-95 disabled:cursor-not-allowed disabled:border-line disabled:bg-sunk disabled:text-ink-faint"
-          >
-            {sendingToKitchen ? 'Sending…' : `Send to kitchen · ${kitchenLanguage}`}
-          </button>
-        )}
       </div>
     </aside>
   );

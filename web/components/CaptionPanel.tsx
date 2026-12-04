@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import type { Turn } from '@/lib/interaction/transcript';
 import { LANGUAGES, type Lang } from "@/lib/translate/languages";
 import type { Translation } from "@/lib/translate/useTranslations";
+import { usePageText } from "@/lib/translate/LangContext";
 
 type Props = {
   turns: Turn[];
@@ -41,6 +42,7 @@ export function CaptionPanel({
   translations = {},
   onSpeakTranslation,
 }: Props) {
+  const t = usePageText();
   const scroller = useRef<HTMLDivElement>(null);
   const empty = turns.length === 0 && glosses.length === 0 && !thinking;
 
@@ -71,7 +73,7 @@ export function CaptionPanel({
     <div
       ref={scroller}
       role="log"
-      aria-label="Conversation"
+      aria-label={t.conversation}
       aria-atomic="false"
       /*
         The conversation takes the room again. As a short strip it could not hold
@@ -88,10 +90,10 @@ export function CaptionPanel({
       {empty ? (
         <div className="my-auto">
           <p className="max-w-[34ch] text-balance text-[clamp(1.5rem,2.2vw,2.125rem)] font-bold leading-[1.15] tracking-[-0.015em] text-ink-faint">
-            Step up to order.
+            {t.stepUp}
           </p>
           <p className="mt-2 max-w-[44ch] text-[1.0625rem] leading-relaxed text-ink-soft">
-            Sign, speak, type, or tap the menu — whichever suits you.
+            {t.waysToOrder}
           </p>
         </div>
       ) : (
@@ -105,7 +107,7 @@ export function CaptionPanel({
               return (
                 <div key={turn.id} className="flex flex-col items-end">
                   <p className="text-[0.9375rem] text-ink-faint">
-                    {turn.label}
+                    {turn.label && (turn.channel ? t.turnLabel[turn.channel as keyof typeof t.turnLabel] ?? turn.label : t.turnLabel.other)}
                   </p>
                   <p className="mt-1 max-w-[60ch] rounded-panel rounded-br-sm border border-line bg-sunk px-4 py-2.5 text-[1.1875rem] leading-snug text-ink">
                     {turn.text}
@@ -125,24 +127,32 @@ export function CaptionPanel({
             // the display size. Older replies stay legible but step back.
             const newest = turn === focus;
             return (
-              <p
-                key={turn.id}
-                className={
-                  newest
-                    ? "max-w-[34ch] text-balance text-[clamp(1.5rem,2.2vw,2.125rem)] font-bold leading-[1.15] tracking-[-0.015em] text-ink"
-                    : "max-w-[68ch] text-[1.1875rem] leading-relaxed text-ink-soft"
-                }
-              >
-                {turn.text}
-                {newest && thinking && (
-                  <span
-                    aria-hidden="true"
-                    className="caret ml-1 inline-block text-action"
-                  >
-                    ▌
-                  </span>
+              <div key={turn.id}>
+                <p
+                  className={
+                    newest
+                      ? "max-w-[34ch] text-balance text-[clamp(1.5rem,2.2vw,2.125rem)] font-bold leading-[1.15] tracking-[-0.015em] text-ink"
+                      : "max-w-[68ch] text-[1.1875rem] leading-relaxed text-ink-soft"
+                  }
+                >
+                  {turn.text}
+                  {newest && thinking && (
+                    <span
+                      aria-hidden="true"
+                      className="caret ml-1 inline-block text-action"
+                    >
+                      ▌
+                    </span>
+                  )}
+                </p>
+                {translateTo && !(newest && thinking) && (
+                  <TranslationLine
+                    lang={translateTo}
+                    translation={translations[turn.id]}
+                    onSpeak={onSpeakTranslation}
+                  />
                 )}
-              </p>
+              </div>
             );
           })}
 
@@ -157,10 +167,10 @@ export function CaptionPanel({
           {glosses.length > 0 && (
             <div aria-live="polite">
               <p className="text-[0.9375rem] text-ink-faint">
-                You&rsquo;re signing
+                {t.youreSigning}
               </p>
               <p className="mt-2 flex flex-wrap items-center gap-2">
-                <span className="sr-only">Signs recognised so far:</span>
+                <span className="sr-only">{t.signsSoFar}</span>
                 {glosses.map((gloss, i) => (
                   <span
                     key={`${gloss}-${i}`}
@@ -169,14 +179,14 @@ export function CaptionPanel({
                     {gloss}
                   </span>
                 ))}
-                <span className="text-[1rem] text-ink-faint">keep going…</span>
+                <span className="text-[1rem] text-ink-faint">{t.keepGoing}</span>
               </p>
             </div>
           )}
 
           {awaitingReply && (
             <p className="text-[clamp(1.5rem,2.2vw,2.125rem)] font-bold leading-[1.15] tracking-[-0.015em] text-ink-faint">
-              One moment…
+              {t.oneMoment}
             </p>
           )}
         </div>
@@ -195,6 +205,7 @@ function TranslationLine({
   onSpeak?: (text: string, lang: Lang) => void;
 }) {
   const { native, speech } = LANGUAGES[lang];
+  const t = usePageText();
   const text = translation && "text" in translation ? translation.text : null;
 
   return (
@@ -209,7 +220,7 @@ function TranslationLine({
             <button
               type="button"
               onClick={() => onSpeak(text, lang)}
-              aria-label={`Say it in ${LANGUAGES[lang].name}`}
+              aria-label={t.sayItIn}
               className="rounded-control px-1.5 text-[1.25rem] leading-none text-ink-soft hover:text-ink"
             >
               <span aria-hidden="true">🔊</span>
@@ -218,7 +229,7 @@ function TranslationLine({
         </>
       ) : (
         <p className="text-[1rem] text-ink-faint">
-          {translation ? "Could not translate." : "Translating…"}
+          {translation ? t.couldNotTranslate : t.translating}
         </p>
       )}
     </div>

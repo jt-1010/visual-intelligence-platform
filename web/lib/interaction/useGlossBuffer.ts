@@ -31,7 +31,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  * than a dead pause.
  */
 const PHRASE_GAP_MS = 3500;
-const TERMINATORS = new Set(['FINISH', 'DONE', 'THAT-ALL', 'THANK-YOU']);
+const TERMINATORS = new Set(['FINISH', 'DONE', 'THATALL', 'THANKYOU']);
+
+/**
+ * The model's labels are lowercase and unhyphenated ("finish", "thankyou"), so
+ * comparing them to 'FINISH' / 'THANK-YOU' as-is never matched, and signing
+ * FINISH waited out the whole phrase gap instead of sending straight away.
+ */
+export function isTerminator(label: string): boolean {
+  return TERMINATORS.has(label.toUpperCase().replace(/[^A-Z]/g, ''));
+}
 
 /**
  * How long the same sign is treated as still being held rather than signed again.
@@ -47,15 +56,31 @@ const TERMINATORS = new Set(['FINISH', 'DONE', 'THAT-ALL', 'THANK-YOU']);
  */
 const REPEAT_WINDOW_MS = 1200;
 
-export function useGlossBuffer(onPhrase: (glosses: string[]) => void) {
+/**
+ * `shouldHold`: while it returns true (a question is on screen waiting for an
+ * answer, or the terminal is still replying), signs are collected but NOT sent
+ * on the pause timer. A stray sign made while someone reads the options or
+ * moves their hands into the answer used to become a phrase of its own 3.5s
+ * later, which sent the conversation on and replaced the question before they
+ * could choose. The hold is checked when the timer FIRES, not only when a sign
+ * is added: a timer started just before the question appeared otherwise sent
+ * the answer as a new message. Terminators still send at once. Call `resume`
+ * when the hold may have ended, to restart the timer for anything held.
+ */
+export function useGlossBuffer(
+  onPhrase: (glosses: string[]) => void,
+  shouldHold?: () => boolean,
+) {
   const [glosses, setGlosses] = useState<string[]>([]);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bufferRef = useRef<string[]>([]);
   const lastAddedAtRef = useRef(0);
   const onPhraseRef = useRef(onPhrase);
+  const shouldHoldRef = useRef(shouldHold);
 
   useEffect(() => {
     onPhraseRef.current = onPhrase;
+    shouldHoldRef.current = shouldHold;
   });
 
   const flush = useCallback(() => {
@@ -67,6 +92,19 @@ export function useGlossBuffer(onPhrase: (glosses: string[]) => void) {
     setGlosses([]);
     if (phrase.length > 0) onPhraseRef.current(phrase);
   }, []);
+
+  // The pause timer. Re-checks the hold at the moment it fires.
+  const timedFlush = useCallback(() => {
+    timerRef.current = null;
+    if (shouldHoldRef.current?.()) return;
+    flush();
+  }, [flush]);
+
+  const resume = useCallback(() => {
+    if (timerRef.current || bufferRef.current.length === 0) return;
+    if (shouldHoldRef.current?.()) return;
+    timerRef.current = setTimeout(timedFlush, PHRASE_GAP_MS);
+  }, [timedFlush]);
 
   const add = useCallback(
     (label: string) => {
@@ -99,14 +137,18 @@ export function useGlossBuffer(onPhrase: (glosses: string[]) => void) {
 
       if (timerRef.current) clearTimeout(timerRef.current);
 
-      if (TERMINATORS.has(label)) {
+      if (isTerminator(label)) {
         flush();
         return;
       }
 
-      timerRef.current = setTimeout(flush, PHRASE_GAP_MS);
+      if (shouldHoldRef.current?.()) {
+        timerRef.current = null;
+        return;
+      }
+      timerRef.current = setTimeout(timedFlush, PHRASE_GAP_MS);
     },
-    [flush],
+    [flush, timedFlush],
   );
 
   const clear = useCallback(() => {
@@ -120,5 +162,8 @@ export function useGlossBuffer(onPhrase: (glosses: string[]) => void) {
     if (timerRef.current) clearTimeout(timerRef.current);
   }, []);
 
-  return { glosses, add, flush, clear };
+    /** Signs collected but not yet sent. */
+  const pending = useCallback(() => bufferRef.current.length, []);
+
+  return { glosses, add, flush, clear, resume, pending };
 }
