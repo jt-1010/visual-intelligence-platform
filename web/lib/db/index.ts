@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import path from 'node:path';
 import * as schema from './schema';
+import { acquireDatabaseLock } from './lock';
 
 /**
  * PGlite is real Postgres compiled to WASM, running in-process.
@@ -30,19 +31,44 @@ function dataDir(): string | undefined {
 type Db = ReturnType<typeof drizzle<typeof schema>>;
 
 // Cache across HMR reloads in dev, or every edit leaks a database handle.
-const globalForDb = globalThis as unknown as { __signorderDb?: Promise<Db> };
+const globalForDb = globalThis as unknown as {
+  __signorderDb?: Promise<Db>;
+  __signorderClient?: PGlite;
+  __signorderRelease?: () => Promise<void>;
+};
 
 async function create(): Promise<Db> {
   const dir = dataDir();
+  const release = dir ? await acquireDatabaseLock(dir) : undefined;
   const client = dir ? new PGlite(dir) : new PGlite();
-  const db = drizzle(client, { schema });
-  await migrate(db, { migrationsFolder: path.join(process.cwd(), 'drizzle') });
-  return db;
+  try {
+    const db = drizzle(client, { schema });
+    await migrate(db, { migrationsFolder: path.join(process.cwd(), 'drizzle') });
+    globalForDb.__signorderClient = client;
+    globalForDb.__signorderRelease = release;
+    return db;
+  } catch (error) {
+    await client.close().catch(() => {});
+    await release?.();
+    throw error;
+  }
 }
 
 export function getDb(): Promise<Db> {
-  globalForDb.__signorderDb ??= create();
+  globalForDb.__signorderDb ??= create().catch((error) => {
+    globalForDb.__signorderDb = undefined;
+    throw error;
+  });
   return globalForDb.__signorderDb;
+}
+
+export async function closeDb(): Promise<void> {
+  if (globalForDb.__signorderDb) await globalForDb.__signorderDb.catch(() => {});
+  await globalForDb.__signorderClient?.close();
+  await globalForDb.__signorderRelease?.();
+  globalForDb.__signorderClient = undefined;
+  globalForDb.__signorderRelease = undefined;
+  globalForDb.__signorderDb = undefined;
 }
 
 export { schema };

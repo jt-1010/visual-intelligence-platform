@@ -25,6 +25,7 @@
  */
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { categorize } from './menu-categories.mjs';
 
 const CHAIN = process.argv[2] ?? 'Mcdonalds';
 const SRC = path.join('data', 'menu', 'fastfood_nutrition.csv');
@@ -66,24 +67,6 @@ function parseCsv(text) {
   return rows
     .filter((r) => r.length === header.length)
     .map((r) => Object.fromEntries(header.map((h, i) => [h, r[i]])));
-}
-
-/** Order matters: the first pattern that matches wins. */
-const CATEGORY_RULES = [
-  // Whole words: a bare "pie" matched inside "10 piece", which filed every
-  // McNugget and tender as a dessert.
-  [/\b(shakes?|mccafe|smoothies?|frapp\w*|sundaes?|cones?|mcflurry|pies?|cookies?)\b/i, 'desserts'],
-  [/salad/i, 'salads'],
-  [/biscuit|mcgriddle|mcmuffin|hotcake|burrito|breakfast|sausage.*egg|egg.*sausage/i, 'breakfast'],
-  [/fries|hash brown|apple slices|mozzarella|nugget|onion ring/i, 'sides'],
-  [/chicken|mcchicken|filet|fish|club|tender/i, 'chicken'],
-  [/burger|mac|quarter pounder|cheeseburger|hamburger|slider/i, 'burgers'],
-  [/coffee|soda|coke|drink|juice|milk|water|tea|latte|mocha/i, 'drinks'],
-];
-
-function categorize(item) {
-  for (const [re, category] of CATEGORY_RULES) if (re.test(item)) return category;
-  return 'other';
 }
 
 /**

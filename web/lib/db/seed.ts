@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { createConnection } from 'node:net';
 import path from 'node:path';
-import { getDb } from './index';
+import { closeDb, getDb } from './index';
 import { menuItems, modifiers } from './schema';
 
 /**
@@ -95,9 +95,13 @@ const MODIFIERS: [string, string, number, string[], string[]][] = [
   ['no-onion', 'No Onion', 0, ['burgers', 'chicken'], ['no onion', 'without onion']],
   ['no-pickle', 'No Pickles', 0, ['burgers', 'chicken'], ['no pickle', 'without pickles']],
   ['no-cheese', 'No Cheese', -30, ['burgers', 'chicken'], ['no cheese', 'without cheese']],
-  ['no-mayo', 'No Mayo', 0, ['burgers', 'chicken'], ['no mayo', 'no sauce']],
+  ['no-mayo', 'No Mayo', 0, ['burgers', 'chicken'], ['no mayo', 'without mayo']],
+  ['no-sauce', 'No Sauce', 0, ['burgers', 'chicken', 'salads'], ['no sauce', 'without sauce']],
   ['extra-cheese', 'Extra Cheese', 90, ['burgers', 'chicken'], ['extra cheese', 'more cheese']],
   ['add-bacon', 'Add Bacon', 150, ['burgers', 'chicken'], ['bacon', 'add bacon']],
+  ['no-bacon', 'No Bacon', 0, ['burgers', 'chicken', 'salads'], ['no bacon', 'without bacon']],
+  ['no-lettuce', 'No Lettuce', 0, ['burgers', 'chicken', 'salads'], ['no lettuce', 'without lettuce']],
+  ['no-tomato', 'No Tomato', 0, ['burgers', 'chicken', 'salads'], ['no tomato', 'without tomato']],
   ['no-salt', 'No Salt', 0, ['sides'], ['no salt', 'unsalted']],
   ['no-ice', 'No Ice', 0, ['drinks'], ['no ice', 'without ice']],
   ['extra-ice', 'Extra Ice', 0, ['drinks'], ['extra ice', 'more ice']],
@@ -116,7 +120,7 @@ const MODIFIERS: [string, string, number, string[], string[]][] = [
  *
  * Cheap check, saves an afternoon.
  */
-function devServerRunning(port = 3000): Promise<boolean> {
+function devServerRunning(port = Number(process.env.PORT ?? 3000)): Promise<boolean> {
   return new Promise((resolve) => {
     const socket = createConnection({ port, host: '127.0.0.1' });
     socket.setTimeout(400);
@@ -139,7 +143,7 @@ export async function seed({ force = false } = {}) {
   const fileBacked = process.env.PGLITE_DATA_DIR !== 'memory';
 
   if (fileBacked && (await devServerRunning())) {
-    console.error('\nThe dev server is running on port 3000.');
+    console.error(`\nThe dev server is running on port ${process.env.PORT ?? 3000}.`);
     console.error('PGlite is single-process: seeding now would be invisible to it, and');
     console.error('any new columns would show up as "column ... does not exist" errors.');
     console.error('\nStop the dev server, run this again, then restart it.\n');
@@ -187,7 +191,7 @@ export async function seed({ force = false } = {}) {
       appliesTo,
       aliases,
     })),
-  );
+  ).onConflictDoNothing({ target: modifiers.slug });
 
   const estimated = values.filter((v) => v.priceSource === 'estimated').length;
   const withPhoto = values.filter((v) => v.imageUrl).length;
@@ -202,5 +206,8 @@ export async function seed({ force = false } = {}) {
 }
 
 if (process.argv[1]?.endsWith('seed.ts')) {
-  seed({ force: process.argv.includes('--force') }).then(() => process.exit(0));
+  seed({ force: process.argv.includes('--force') })
+    .then(() => closeDb())
+    .then(() => process.exit(0))
+    .catch((error) => { console.error(error); process.exit(1); });
 }

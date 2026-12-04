@@ -9,7 +9,7 @@ data/menu/fastfood_nutrition.csv
 *.pth
 *.onnx
 
-# ...except the two files the inference service actually loads. Committing a
+# ...except the release artifacts listed below. Committing a
 # 5MB model is a deliberate trade: reproducing it otherwise means a 46GB
 # download, 72 minutes of MediaPipe, and a training run, which is too high a
 # bar for a teammate who just wants to see the demo work after a clone.
@@ -19,6 +19,10 @@ data/menu/fastfood_nutrition.csv
 # .pt checkpoints stay ignored -- they are only needed to resume training.
 !ml/asl/artifacts/sign_classifier.onnx
 !ml/asl/artifacts/labels.json
+# Validated auxiliary release weights; experimental candidates stay in data/.
+!ml/asl/artifacts/focus/focus_classifier.onnx
+!ml/asl/artifacts/focus/geometry_classifier.onnx
+!ml/asl/artifacts/application/application_classifier.onnx
 *.gguf
 *.tflite
 *.safetensors
@@ -29,6 +33,7 @@ wandb/
 # --- Node ---
 node_modules/
 .next/
+.next-e2e/
 out/
 build/
 dist/
@@ -62,11 +67,14 @@ Thumbs.db
 web/public/models/
 web/public/mediapipe/
 web/.pglite/
+web/.pglite-e2e/
+*.signorder.lock
 
 # AI assistant / editor scratch files - local only
 .claude/
 CLAUDE.md
 AGENTS.md
+ANTIGRAVITY_HANDOFF.txt
 
 # Kaggle downloads: fetched by npm run data:images / data:menu
 data/food-images/
