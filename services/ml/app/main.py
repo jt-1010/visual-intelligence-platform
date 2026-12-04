@@ -16,8 +16,10 @@ from .features import feature_length, spec
 from .predictor import load_predictor
 from .recommender import load_recommender
 from .segmenter import SignSegmenter
+from .speech import router as speech_router
 
 app = FastAPI(title="SignOrder ML", version="0.1.0")
+app.include_router(speech_router)
 
 app.add_middleware(
     CORSMiddleware,
