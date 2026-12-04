@@ -3,6 +3,10 @@
   "description": "Canonical landmark feature definition. The browser, the training pipeline, and the inference service all derive their feature vector from this file. If these numbers drift apart, the model silently sees different inputs in training and production and accuracy collapses for reasons that are very hard to find.",
   "frames": 32,
   "fps_target": 30,
+  "landmark_detection": {
+    "hand_detection_confidence": 0.5,
+    "hand_presence_confidence": 0.5
+  },
   "hands": {
     "count": 2,
     "points_per_hand": 21,
@@ -39,10 +43,19 @@
   },
   "segmentation": {
     "window_frames": 32,
+    "min_window_frames": 4,
+    "short_window_labels": ["one", "two", "three", "four", "six", "seven", "eight", "nine", "sandwich", "zero", "eleven", "hundred"],
     "stride_frames": 4,
     "motion_gate_threshold": 0.012,
     "confidence_threshold": 0.4,
+    "margin_threshold": 0.2,
+    "stability_windows": 3,
+    "noise_tolerance_windows": 1,
+    "rest_windows_for_boundary": 2,
+    "boundary_required_transitions": {"eleven": ["one"]},
+    "max_frame_gap_ms": 250,
+    "hand_dropout_tolerance_frames": 2,
     "debounce_frames": 24,
-    "note": "motion_gate_threshold is mean per-frame wrist displacement in shoulder-width units."
+    "note": "Resample 4 to 32 camera frames to the model's fixed 32-frame input. Only the tested short_window_labels can emit before 32 captured frames; confirmation and other labels keep full context. Three agreeing windows, confidence 0.4 and margin 0.2 remain required. Motion includes either tracked wrist and wrist-relative finger articulation. Up to two missing-hand frames are held without inference. These validation-based filters do not guarantee live accuracy. A held sign stays latched until rest or a different stable sign."
   }
 }

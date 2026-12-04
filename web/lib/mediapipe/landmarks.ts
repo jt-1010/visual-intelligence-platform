@@ -5,6 +5,7 @@ import {
   type NormalizedLandmark,
 } from '@mediapipe/tasks-vision';
 import { FEATURE_SPEC, HAND_POINTS } from './featureSpec';
+import { orderHands } from './hands';
 import {
   PresenceTracker,
   type PresenceState,
@@ -22,12 +23,16 @@ import {
  */
 
 export type CapturedFrame = {
+  timestampMs: number;
   /** FEATURE_SPEC.featureLength floats: hands first, then the pose subset. */
   lm: number[];
   presence: PresenceState;
   arrived: boolean;
   departed: boolean;
   handsVisible: number;
+  handsDetected: number;
+  handednessCollisions: number;
+  processingMs?: { pose: number; hands: number };
   shoulderWidth: number | null;
   /**
    * The RAW model answer: did MediaPipe return a body this frame, at all?
@@ -71,8 +76,13 @@ export class LandmarkEngine {
   private pose?: PoseLandmarker;
   private hands?: HandLandmarker;
   private raf = 0;
+  private video?: HTMLVideoElement;
+  private videoCallback: number | null = null;
   private lastTimestamp = -1;
   private lastVideoTime = -1;
+  private nextVideoTime = -Infinity;
+  private lastPoseTimestamp = -Infinity;
+  private poseLandmarks?: NormalizedLandmark[];
   private presence = new PresenceTracker();
   private running = false;
 
@@ -99,61 +109,76 @@ export class LandmarkEngine {
         baseOptions: { modelAssetPath: '/models/hand_landmarker.task', delegate: 'GPU' },
         runningMode: 'VIDEO',
         numHands: 2,
+        minHandDetectionConfidence: FEATURE_SPEC.handDetectionConfidence,
+        minHandPresenceConfidence: FEATURE_SPEC.handPresenceConfidence,
       }),
     ]);
   }
 
-  start(video: HTMLVideoElement, onFrame: (f: CapturedFrame) => void): void {
+  start(video: HTMLVideoElement, onFrame: (f: CapturedFrame) => void,
+    frameSource?: (video: HTMLVideoElement) => HTMLCanvasElement): void {
     if (!this.pose || !this.hands) throw new Error('LandmarkEngine.init() must run first');
     this.running = true;
+    this.video = video;
 
-    const tick = () => {
+    const schedule = () => {
       if (!this.running) return;
+      if (typeof video.requestVideoFrameCallback === 'function') {
+        this.videoCallback = video.requestVideoFrameCallback(tick);
+      } else {
+        this.raf = requestAnimationFrame(tick);
+      }
+    };
+    const tick = (now: number, metadata?: VideoFrameCallbackMetadata) => {
+      if (!this.running) return;
+      // Register before synchronous inference so it cannot miss the next frame's notification.
+      schedule();
 
-      // requestAnimationFrame follows the monitor (240 Hz on some), not the camera.
-      // The model's 32-frame window assumes ~fpsTarget fps, so skip repeated camera
-      // images and anything faster than that; otherwise the window spans a fraction of a sign.
-      const now = performance.now();
-      const minGapMs = 1000 / FEATURE_SPEC.fpsTarget - 2;
-      const fresh = video.currentTime !== this.lastVideoTime;
-      if (video.readyState >= 2 && fresh && now - this.lastTimestamp >= minGapMs) {
-        this.lastVideoTime = video.currentTime;
+      // Pace by camera time: a late display callback must not discard the next
+      // fresh 30fps image just because its wall-clock callback arrives early.
+      const mediaTime = metadata?.mediaTime ?? video.currentTime;
+      const interval = 1 / FEATURE_SPEC.fpsTarget;
+      // Camera timestamps also jitter. Keep the sampling phase instead of
+      // restarting a full interval after each delayed frame.
+      const fresh = mediaTime !== this.lastVideoTime && mediaTime >= this.nextVideoTime - interval / 2;
+      if (video.readyState >= 2 && fresh) {
+        this.lastVideoTime = mediaTime;
+        this.nextVideoTime = Number.isFinite(this.nextVideoTime)
+          ? Math.max(this.nextVideoTime + interval, mediaTime + interval / 2)
+          : mediaTime + interval;
         // detectForVideo rejects non-increasing timestamps, and on a paused or
         // stalled stream performance.now() can repeat within a millisecond.
         const ts = Math.max(Math.round(now), this.lastTimestamp + 1);
         this.lastTimestamp = ts;
 
-        const frame = this.capture(video, ts);
+        const frame = this.captureFrame(frameSource ? frameSource(video) : video, ts);
         if (frame) onFrame(frame);
       }
 
-      this.raf = requestAnimationFrame(tick);
     };
 
-    this.raf = requestAnimationFrame(tick);
+    schedule();
   }
 
-  private capture(video: HTMLVideoElement, ts: number): CapturedFrame | null {
-    const poseResult = this.pose!.detectForVideo(video, ts);
+  /** Also used by offline video evaluation; identical extraction, no injected landmarks. */
+  captureFrame(video: HTMLVideoElement | HTMLCanvasElement | ImageData, ts: number): CapturedFrame | null {
+    const begun = performance.now();
+    // Body position changes more slowly than finger articulation. Reusing it
+    // for one frame leaves processing headroom for short hand gestures.
+    if (ts - this.lastPoseTimestamp >= 1000 / 15 - 2) {
+      this.poseLandmarks = this.pose!.detectForVideo(video, ts).landmarks?.[0];
+      this.lastPoseTimestamp = ts;
+    }
+    const afterPose = performance.now();
     const handResult = this.hands!.detectForVideo(video, ts);
+    const afterHands = performance.now();
 
-    const poseLm = poseResult.landmarks?.[0];
+    const poseLm = this.poseLandmarks;
 
     // --- Hands, ordered [left, right] to match the training layout ---
     const perHand = FEATURE_SPEC.hands.pointsPerHand;
-    let left: NormalizedLandmark[] | undefined;
-    let right: NormalizedLandmark[] | undefined;
-
-    handResult.landmarks?.forEach((points, i) => {
-      // MediaPipe reports handedness from the camera's point of view. We keep
-      // its label verbatim rather than correcting for the mirrored preview --
-      // consistency with the training data is what matters, not anatomy.
-      const label = handResult.handedness?.[i]?.[0]?.categoryName;
-      if (label === 'Left') left = points;
-      else if (label === 'Right') right = points;
-      else if (!left) left = points;
-      else right ??= points;
-    });
+    // Preserve the detector's convention, with a unique slot for each hand.
+    const { left, right, collisions } = orderHands(handResult.landmarks ?? [], handResult.handedness ?? []);
 
     const lm = [...flatten(left, perHand), ...flatten(right, perHand)];
 
@@ -188,11 +213,15 @@ export class LandmarkEngine {
     const presence = this.presence.update(shoulderWidth, now, handsVisible, bodyDetected);
 
     return {
+      timestampMs: ts,
       lm,
       presence,
       arrived: this.presence.takeArrival(),
       departed: this.presence.takeDeparture(),
       handsVisible,
+      handsDetected: handResult.landmarks?.length ?? 0,
+      handednessCollisions: collisions,
+      processingMs: { pose: afterPose - begun, hands: afterHands - afterPose },
       shoulderWidth,
       bodyDetected,
       rawDropouts: this.dropouts.length,
@@ -211,7 +240,14 @@ export class LandmarkEngine {
     this.lastDetected = false;
     if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = 0;
+    if (this.videoCallback !== null) this.video?.cancelVideoFrameCallback(this.videoCallback);
+    this.videoCallback = null;
+    this.video = undefined;
     this.lastTimestamp = -1;
+    this.lastVideoTime = -1;
+    this.nextVideoTime = -Infinity;
+    this.lastPoseTimestamp = -Infinity;
+    this.poseLandmarks = undefined;
     this.presence.reset();
   }
 

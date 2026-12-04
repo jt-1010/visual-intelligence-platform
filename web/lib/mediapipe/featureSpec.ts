@@ -10,6 +10,8 @@
 export const FEATURE_SPEC = {
   frames: 32,
   fpsTarget: 30,
+  handDetectionConfidence: 0.5,
+  handPresenceConfidence: 0.5,
   hands: { count: 2, pointsPerHand: 21 },
   /** Indices into MediaPipe's 33-point pose output. */
   poseIndices: [0, 11, 12, 13, 14, 15, 16, 23, 24],
