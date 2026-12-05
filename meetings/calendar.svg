@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="932" height="308" viewBox="0 0 932 308" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<rect width="932" height="308" rx="10" fill="#ffffff"/>
+<text x="20" y="32" font-size="17" font-weight="600" fill="#1f2937">CMPE 295A meetings by week, Fall 2026</text>
+<text x="137.0" y="62" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">Aug</text>
+<text x="137.0" y="80" font-size="11" fill="#6b7280" text-anchor="middle">17</text>
+<text x="187.0" y="80" font-size="11" fill="#6b7280" text-anchor="middle">24</text>
+<text x="237.0" y="80" font-size="11" fill="#6b7280" text-anchor="middle">31</text>
+<text x="287.0" y="62" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">Sep</text>
+<text x="287.0" y="80" font-size="11" fill="#6b7280" text-anchor="middle">7</text>
+<text x="337.0" y="80" font-size="11" fill="#6b7280" text-anchor="middle">14</text>
+<text x="387.0" y="80" font-size="11" fill="#6b7280" text-anchor="middle">21</text>
+<text x="437.0" y="80" font-size="11" fill="#6b7280" text-anchor="middle">28</text>
+<text x="487.0" y="62" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">Oct</text>
+<text x="487.0" y="80" font-size="11" fill="#6b7280" text-anchor="middle">5</text>
+<text x="537.0" y="80" font-size="11" fill="#6b7280" text-anchor="middle">12</text>
+<text x="587.0" y="80" font-size="11" fill="#6b7280" text-anchor="middle">19</text>
+<text x="637.0" y="80" font-size="11" fill="#6b7280" text-anchor="middle">26</text>
+<text x="687.0" y="62" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">Nov</text>
+<text x="687.0" y="80" font-size="11" fill="#6b7280" text-anchor="middle">2</text>
+<text x="737.0" y="80" font-size="11" fill="#6b7280" text-anchor="middle">9</text>
+<text x="787.0" y="80" font-size="11" fill="#6b7280" text-anchor="middle">16</text>
+<text x="837.0" y="80" font-size="11" fill="#6b7280" text-anchor="middle">23</text>
+<text x="887.0" y="80" font-size="11" fill="#6b7280" text-anchor="middle">30</text>
+<text x="20" y="128.0" font-size="13" font-weight="600" fill="#2563eb">Team</text>
+<rect x="115" y="95" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<g><title>Fri Aug 21: team meeting</title><circle cx="131.0" cy="111.0" r="4.2" fill="#2563eb"/><path d="M124.0 125.0 a7 7 0 0 1 14 0 z" fill="#2563eb"/><circle cx="143.0" cy="111.0" r="4.2" fill="#2563eb"/><path d="M136.0 125.0 a7 7 0 0 1 14 0 z" fill="#2563eb"/><text x="137.0" y="144" font-size="10" fill="#6b7280" text-anchor="middle">Fri</text></g>
+<rect x="165" y="95" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<g><title>Fri Aug 28: team meeting</title><circle cx="181.0" cy="111.0" r="4.2" fill="#2563eb"/><path d="M174.0 125.0 a7 7 0 0 1 14 0 z" fill="#2563eb"/><circle cx="193.0" cy="111.0" r="4.2" fill="#2563eb"/><path d="M186.0 125.0 a7 7 0 0 1 14 0 z" fill="#2563eb"/><text x="187.0" y="144" font-size="10" fill="#6b7280" text-anchor="middle">Fri</text></g>
+<rect x="215" y="95" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<g><title>Fri Sep 04: team meeting</title><circle cx="231.0" cy="111.0" r="4.2" fill="#2563eb"/><path d="M224.0 125.0 a7 7 0 0 1 14 0 z" fill="#2563eb"/><circle cx="243.0" cy="111.0" r="4.2" fill="#2563eb"/><path d="M236.0 125.0 a7 7 0 0 1 14 0 z" fill="#2563eb"/><text x="237.0" y="144" font-size="10" fill="#6b7280" text-anchor="middle">Fri</text></g>
+<rect x="265" y="95" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<g><title>Fri Sep 11: team meeting</title><circle cx="281.0" cy="111.0" r="4.2" fill="#2563eb"/><path d="M274.0 125.0 a7 7 0 0 1 14 0 z" fill="#2563eb"/><circle cx="293.0" cy="111.0" r="4.2" fill="#2563eb"/><path d="M286.0 125.0 a7 7 0 0 1 14 0 z" fill="#2563eb"/><text x="287.0" y="144" font-size="10" fill="#6b7280" text-anchor="middle">Fri</text></g>
+<rect x="315" y="95" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<g><title>Fri Sep 18: team meeting</title><circle cx="331.0" cy="111.0" r="4.2" fill="#2563eb"/><path d="M324.0 125.0 a7 7 0 0 1 14 0 z" fill="#2563eb"/><circle cx="343.0" cy="111.0" r="4.2" fill="#2563eb"/><path d="M336.0 125.0 a7 7 0 0 1 14 0 z" fill="#2563eb"/><text x="337.0" y="144" font-size="10" fill="#6b7280" text-anchor="middle">Fri</text></g>
+<rect x="365" y="95" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<rect x="415" y="95" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<g><title>Wed Sep 30: team meeting</title><circle cx="431.0" cy="111.0" r="4.2" fill="#2563eb"/><path d="M424.0 125.0 a7 7 0 0 1 14 0 z" fill="#2563eb"/><circle cx="443.0" cy="111.0" r="4.2" fill="#2563eb"/><path d="M436.0 125.0 a7 7 0 0 1 14 0 z" fill="#2563eb"/><text x="437.0" y="144" font-size="10" fill="#6b7280" text-anchor="middle">Wed</text></g>
+<rect x="465" y="95" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<g><title>Thu Oct 08: team meeting</title><circle cx="481.0" cy="111.0" r="4.2" fill="#2563eb"/><path d="M474.0 125.0 a7 7 0 0 1 14 0 z" fill="#2563eb"/><circle cx="493.0" cy="111.0" r="4.2" fill="#2563eb"/><path d="M486.0 125.0 a7 7 0 0 1 14 0 z" fill="#2563eb"/><text x="487.0" y="144" font-size="10" fill="#6b7280" text-anchor="middle">Thu</text></g>
+<rect x="515" y="95" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<g><title>Thu Oct 15: team meeting</title><circle cx="531.0" cy="111.0" r="4.2" fill="#2563eb"/><path d="M524.0 125.0 a7 7 0 0 1 14 0 z" fill="#2563eb"/><circle cx="543.0" cy="111.0" r="4.2" fill="#2563eb"/><path d="M536.0 125.0 a7 7 0 0 1 14 0 z" fill="#2563eb"/><text x="537.0" y="144" font-size="10" fill="#6b7280" text-anchor="middle">Thu</text></g>
+<rect x="565" y="95" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<g><title>Thu Oct 22: team meeting</title><circle cx="581.0" cy="111.0" r="4.2" fill="#2563eb"/><path d="M574.0 125.0 a7 7 0 0 1 14 0 z" fill="#2563eb"/><circle cx="593.0" cy="111.0" r="4.2" fill="#2563eb"/><path d="M586.0 125.0 a7 7 0 0 1 14 0 z" fill="#2563eb"/><text x="587.0" y="144" font-size="10" fill="#6b7280" text-anchor="middle">Thu</text></g>
+<rect x="615" y="95" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<g><title>Wed Oct 28: team meeting</title><circle cx="631.0" cy="111.0" r="4.2" fill="#2563eb"/><path d="M624.0 125.0 a7 7 0 0 1 14 0 z" fill="#2563eb"/><circle cx="643.0" cy="111.0" r="4.2" fill="#2563eb"/><path d="M636.0 125.0 a7 7 0 0 1 14 0 z" fill="#2563eb"/><text x="637.0" y="144" font-size="10" fill="#6b7280" text-anchor="middle">Wed</text></g>
+<rect x="665" y="95" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<g><title>Sun Nov 08: team meeting</title><circle cx="681.0" cy="111.0" r="4.2" fill="#2563eb"/><path d="M674.0 125.0 a7 7 0 0 1 14 0 z" fill="#2563eb"/><circle cx="693.0" cy="111.0" r="4.2" fill="#2563eb"/><path d="M686.0 125.0 a7 7 0 0 1 14 0 z" fill="#2563eb"/><text x="687.0" y="144" font-size="10" fill="#6b7280" text-anchor="middle">Sun</text></g>
+<rect x="715" y="95" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<g><title>Thu Nov 12: team meeting</title><circle cx="731.0" cy="111.0" r="4.2" fill="#2563eb"/><path d="M724.0 125.0 a7 7 0 0 1 14 0 z" fill="#2563eb"/><circle cx="743.0" cy="111.0" r="4.2" fill="#2563eb"/><path d="M736.0 125.0 a7 7 0 0 1 14 0 z" fill="#2563eb"/><text x="737.0" y="144" font-size="10" fill="#6b7280" text-anchor="middle">Thu</text></g>
+<rect x="765" y="95" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<g><title>Sun Nov 22: team meeting</title><circle cx="781.0" cy="111.0" r="4.2" fill="#2563eb"/><path d="M774.0 125.0 a7 7 0 0 1 14 0 z" fill="#2563eb"/><circle cx="793.0" cy="111.0" r="4.2" fill="#2563eb"/><path d="M786.0 125.0 a7 7 0 0 1 14 0 z" fill="#2563eb"/><text x="787.0" y="144" font-size="10" fill="#6b7280" text-anchor="middle">Sun</text></g>
+<rect x="815" y="95" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<g><title>Tue Nov 24: team meeting</title><circle cx="831.0" cy="111.0" r="4.2" fill="#2563eb"/><path d="M824.0 125.0 a7 7 0 0 1 14 0 z" fill="#2563eb"/><circle cx="843.0" cy="111.0" r="4.2" fill="#2563eb"/><path d="M836.0 125.0 a7 7 0 0 1 14 0 z" fill="#2563eb"/><text x="837.0" y="144" font-size="10" fill="#6b7280" text-anchor="middle">Tue</text></g>
+<rect x="865" y="95" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<g><title>Wed Dec 02: team meeting</title><circle cx="881.0" cy="111.0" r="4.2" fill="#2563eb"/><path d="M874.0 125.0 a7 7 0 0 1 14 0 z" fill="#2563eb"/><circle cx="893.0" cy="111.0" r="4.2" fill="#2563eb"/><path d="M886.0 125.0 a7 7 0 0 1 14 0 z" fill="#2563eb"/><text x="887.0" y="144" font-size="10" fill="#6b7280" text-anchor="middle">Wed</text></g>
+<text x="20" y="192.0" font-size="13" font-weight="600" fill="#b45309">Advisor</text>
+<rect x="115" y="159" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<rect x="165" y="159" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<g><title>Thu Aug 27: advisor meeting</title><polygon points="187.0,172.0 200.0,178.0 187.0,184.0 174.0,178.0" fill="#b45309"/><path d="M180.0 181.0 v5 q7 5 14 0 v-5 l-7 3.2 z" fill="#b45309"/><path d="M198.0 179.0 v8" stroke="#b45309" stroke-width="1.6"/><text x="187.0" y="208" font-size="10" fill="#6b7280" text-anchor="middle">Thu</text></g>
+<rect x="215" y="159" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<rect x="265" y="159" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<rect x="315" y="159" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<rect x="365" y="159" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<rect x="415" y="159" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<g><title>Thu Oct 01: advisor meeting</title><polygon points="437.0,172.0 450.0,178.0 437.0,184.0 424.0,178.0" fill="#b45309"/><path d="M430.0 181.0 v5 q7 5 14 0 v-5 l-7 3.2 z" fill="#b45309"/><path d="M448.0 179.0 v8" stroke="#b45309" stroke-width="1.6"/><text x="437.0" y="208" font-size="10" fill="#6b7280" text-anchor="middle">Thu</text></g>
+<rect x="465" y="159" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<g><title>Tue Oct 06: advisor meeting</title><polygon points="487.0,172.0 500.0,178.0 487.0,184.0 474.0,178.0" fill="#b45309"/><path d="M480.0 181.0 v5 q7 5 14 0 v-5 l-7 3.2 z" fill="#b45309"/><path d="M498.0 179.0 v8" stroke="#b45309" stroke-width="1.6"/><text x="487.0" y="208" font-size="10" fill="#6b7280" text-anchor="middle">Tue</text></g>
+<rect x="515" y="159" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<rect x="565" y="159" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<rect x="615" y="159" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<g><title>Tue Oct 27: advisor meeting</title><polygon points="637.0,172.0 650.0,178.0 637.0,184.0 624.0,178.0" fill="#b45309"/><path d="M630.0 181.0 v5 q7 5 14 0 v-5 l-7 3.2 z" fill="#b45309"/><path d="M648.0 179.0 v8" stroke="#b45309" stroke-width="1.6"/><text x="637.0" y="208" font-size="10" fill="#6b7280" text-anchor="middle">Tue</text></g>
+<rect x="665" y="159" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<rect x="715" y="159" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<rect x="765" y="159" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<rect x="815" y="159" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<rect x="865" y="159" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<g><title>Tue Dec 01: advisor meeting</title><polygon points="887.0,172.0 900.0,178.0 887.0,184.0 874.0,178.0" fill="#b45309"/><path d="M880.0 181.0 v5 q7 5 14 0 v-5 l-7 3.2 z" fill="#b45309"/><path d="M898.0 179.0 v8" stroke="#b45309" stroke-width="1.6"/><text x="887.0" y="208" font-size="10" fill="#6b7280" text-anchor="middle">Tue</text></g>
+<text x="20" y="256.0" font-size="13" font-weight="600" fill="#b91c1c">Deadlines</text>
+<rect x="115" y="223" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<rect x="165" y="223" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<rect x="215" y="223" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<rect x="265" y="223" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<rect x="315" y="223" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<rect x="365" y="223" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<rect x="415" y="223" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<g><title>Thu Oct 01: WB 1 due</title><path d="M431.0 254.0 v-19" stroke="#b91c1c" stroke-width="2" stroke-linecap="round"/><path d="M432.0 235.0 h12 l-3.5 4.5 l3.5 4.5 h-12 z" fill="#b91c1c"/><text x="437.0" y="272" font-size="10" fill="#6b7280" text-anchor="middle">WB 1</text></g>
+<rect x="465" y="223" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<rect x="515" y="223" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<rect x="565" y="223" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<rect x="615" y="223" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<g><title>Thu Oct 29: WB 2 due</title><path d="M631.0 254.0 v-19" stroke="#b91c1c" stroke-width="2" stroke-linecap="round"/><path d="M632.0 235.0 h12 l-3.5 4.5 l3.5 4.5 h-12 z" fill="#b91c1c"/><text x="637.0" y="272" font-size="10" fill="#6b7280" text-anchor="middle">WB 2</text></g>
+<rect x="665" y="223" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<rect x="715" y="223" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<rect x="765" y="223" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<rect x="815" y="223" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<rect x="865" y="223" width="44" height="58" rx="7" fill="#f6f7f9"/>
+<g><title>Fri Dec 04: Report due</title><path d="M881.0 254.0 v-19" stroke="#b91c1c" stroke-width="2" stroke-linecap="round"/><path d="M882.0 235.0 h12 l-3.5 4.5 l3.5 4.5 h-12 z" fill="#b91c1c"/><text x="887.0" y="272" font-size="10" fill="#6b7280" text-anchor="middle">Report</text></g>
+<line x1="20" y1="156" x2="912" y2="156" stroke="#e5e7eb"/>
+<line x1="20" y1="220" x2="912" y2="220" stroke="#e5e7eb"/>
+</svg>
